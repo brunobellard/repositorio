@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, View } from 'react-native';
 
+import { KeyboardView } from '@/components/keyboard-view';
 import { Button, Field } from '@/components/ui';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { colors } from '@/theme/colors';
@@ -60,7 +61,8 @@ export default function RedefinirSenha() {
   }
 
   return (
-    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}>
+    <KeyboardView>
+    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: 'Redefinir senha' }} />
       <View className="w-full max-w-[420px] self-center">
         <View className="mb-6 items-center">
@@ -121,5 +123,6 @@ export default function RedefinirSenha() {
         )}
       </View>
     </ScrollView>
+    </KeyboardView>
   );
 }

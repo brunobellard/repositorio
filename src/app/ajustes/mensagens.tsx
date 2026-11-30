@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 
+import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { Button, Card, Segmented } from '@/components/ui';
 import { EMAIL_SENDING_ENABLED } from '@/constants/plans';
 import { useStore } from '@/data/store';
@@ -84,7 +85,8 @@ export default function ModelosMensagem() {
   const [channel, setChannel] = useState<MessageChannel>('whatsapp');
 
   return (
-    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <HeaderKeyboardView>
+    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       {/* Modelos de e-mail só quando o envio real estiver ligado */}
       {EMAIL_SENDING_ENABLED ? (
         <Segmented
@@ -107,5 +109,6 @@ export default function ModelosMensagem() {
           <TemplateEditor key={`${t.channel}-${t.kind}`} template={t} />
         ))}
     </ScrollView>
+    </HeaderKeyboardView>
   );
 }

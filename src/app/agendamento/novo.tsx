@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NO_REPEAT, RecurrencePicker } from '@/components/agenda/recurrence-picker';
+import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { SeriesScopeSheet, Sheet, SheetOption } from '@/components/sheet';
 import { AddressFields, findArea } from '@/components/address-fields';
 import { RangeCalendar } from '@/components/range-calendar';
@@ -604,7 +605,7 @@ export default function NovoAgendamento() {
   }
 
   return (
-    <View className="flex-1 bg-bg">
+    <HeaderKeyboardView>
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 20, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
         {/* 1. Cliente */}
         <SectionLabel onLayout={(e) => { sectionY.current.cliente = e.nativeEvent.layout.y; }}>Cliente</SectionLabel>
@@ -1061,6 +1062,6 @@ export default function NovoAgendamento() {
           onClose={() => setAskScope(false)}
         />
       ) : null}
-    </View>
+    </HeaderKeyboardView>
   );
 }

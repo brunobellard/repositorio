@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { Button, Chip, Field, SectionLabel, Segmented } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { closeModal, confirmAction, notify } from '@/lib/confirm';
@@ -75,7 +76,8 @@ export default function NovoBloqueio() {
   const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
   return (
-    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <HeaderKeyboardView>
+    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <Segmented
         value={kind}
         onChange={(k) => {
@@ -139,5 +141,6 @@ export default function NovoBloqueio() {
         />
       </View>
     </ScrollView>
+    </HeaderKeyboardView>
   );
 }

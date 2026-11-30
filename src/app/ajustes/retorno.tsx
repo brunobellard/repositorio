@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 
+import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { Button, Card, Chip } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { notify } from '@/lib/confirm';
@@ -28,7 +29,8 @@ export default function RetornoClientes() {
   }
 
   return (
-    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <HeaderKeyboardView>
+    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <Text className="mb-4 text-[13px] leading-5 text-muted">
         Uma cliente entra na lista &quot;Para chamar de volta&quot; quando o último atendimento concluído foi há mais
         dias que o prazo abaixo e ela não tem nenhum horário marcado.
@@ -85,5 +87,6 @@ export default function RetornoClientes() {
         />
       </View>
     </ScrollView>
+    </HeaderKeyboardView>
   );
 }
