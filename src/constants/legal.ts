@@ -6,13 +6,12 @@
 export const LEGAL_INFO = {
   appName: 'Bellaflow',
   /** Razão social ou nome de quem oferece o app (controlador dos dados da conta) */
-  company: 'DataCore Intelligence',
+  company: 'DataCore Solutions',
   /** CNPJ ou CPF do responsável (deixe vazio para não exibir) */
   document: '68.947.841/0001-44',
   /** E-mail para suporte, privacidade e pedidos do titular (LGPD art. 18) */
-  // PROVISÓRIO (fase de testes): trocar pelo e-mail de contato definitivo antes de publicar nas lojas
-  contactEmail: 'brunobellard@gmail.com',
-  updatedAt: '21 de novembro de 2026',
+  contactEmail: 'contato@datacoresolutions.com.br',
+  updatedAt: '29 de novembro de 2026',
 };
 
 /** Um bloco de texto: parágrafo (string) ou lista de itens (string[]). */
