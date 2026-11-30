@@ -604,7 +604,9 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** a cliente continua podendo usar as sessões que já pagou (ou o app avisa, antes de excluir, que há pacote ativo com sessões a usar).
 **Obtido:** o pacote continua na ficha como "Ativo · 0 de 4 sessões usadas · 4 para agendar", mas o serviço excluído não aparece na lista de serviços do novo agendamento, e a opção de usar o pacote só aparece quando os serviços do pacote estão escolhidos (`usablePackages` → `coversPackage`). Resultado: as 4 sessões pagas não podem mais ser agendadas, e não há como desfazer a exclusão. O mesmo já acontecia ao **desativar** o serviço, mas aí dava para reativar.
 **Correção sugerida:** no novo agendamento, mostrar também os serviços excluídos/desativados que fazem parte de um pacote ativo da cliente com créditos; ou, ao excluir, avisar "X pacotes ativos ainda têm sessões deste serviço" e só deixar excluir depois de concluídos/vencidos.
-**Status:** aberto.
+**Correção (29/11/2026, commit 561b438):** o novo agendamento passa a mostrar, para a cliente, os serviços dos pacotes dela que ainda têm sessões (mesmo desativados ou excluídos).
+**Reteste em produção (29/11/2026):** com o serviço excluído e com um serviço desativado, a cliente do pacote vê o serviço, o app oferece "Usar crédito do pacote" e o agendamento é salvo; outra cliente não vê; sem sessões sobrando o serviço some. Detalhes na seção do reteste de 561b438.
+**Status:** fechado.
 
 ---
 
@@ -820,3 +822,17 @@ Medido na semana atual ("Nov–Dez / 2026"), na semana de virada do ano ("Dez–
 | 412 px | ✅ tudo inteiro | ✅ 115% inteiro; ⚠️ 130% corta |
 
 Observação (baixa): com fonte grande o seletor ocupa a largura e o título do período encolhe até cortar ou sumir. Sugestão: deixar o título com largura mínima (ex.: `minWidth` + `adjustsFontSizeToFit`) ou passar o seletor para a linha de baixo quando não couber. Conferir no celular com a fonte do sistema em 110–130% no próximo build. Também na grade com fonte grande, o motivo da folga quebra no meio da palavra ("FÉRIA / S").
+
+## Reteste: BUG-026, cabeçalho da Agenda com fonte grande e rótulo da folga (commit 561b438) · 29/11/2026
+
+Web de produção (`entry-7e1d1973…`), conta de teste. Criei os serviços "QA pct excluido" (R$ 30) e "QA pct desativado" (R$ 35), vendi um pacote de 4 sessões de cada para a cliente fictícia "QA Telefone Colado", excluí o primeiro e desativei o segundo, e recarreguei a página antes de testar.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Novo agendamento para a cliente com os pacotes | ✅ Os dois serviços aparecem na lista. Escolhendo o excluído aparece "Usar crédito do pacote · Pacote 4x QA pct excluido · Restam 4 de 4 sessões" e "Pago com pacote"; **salvou** (04/12 11:00, ligado ao pacote). O mesmo com o desativado (04/12 14:00). Depois do F5 os dois atendimentos vieram do servidor com o serviço e o pacote certos. |
+| 2 | Novo agendamento para outra cliente (sem o pacote) | ✅ Nenhum dos dois serviços aparece. |
+| 3 | Pacote sem sessões sobrando | ✅ Reduzi o pacote do serviço excluído para 1 sessão (a já agendada): o serviço excluído sai da lista dessa cliente; o desativado (pacote com 3 sobrando) continua. Pacote vencido ou concluído não foi montado na tela (a validade conta da venda, sempre no futuro); a regra (`status === 'active' && !isExpired && créditos > 0`) está em `packageServiceIds`. |
+| 4 | Cabeçalho da Agenda com fonte maior (zoom da página) | ✅ 360 px a 110% e 130%, 390 px a 115% e 130%, 412 px a 130%: o seletor Dia/Semana/Mês desce para a linha de baixo e "Nov–Dez / 2026", "Dez–Jan / 2026/27" e "Dez 2026" ficam inteiros, sem rolagem horizontal. A 100% (e 412 px a 115%) o seletor continua na mesma linha. |
+| 5 | Rótulo da folga na grade | ✅ A 100% e 110% "FÉRIAS" fica em 1 linha. A 130% de zoom da página ainda quebra ("FÉRIA/S"), como previsto: o zoom da web aumenta tudo; no celular o rótulo não cresce mais com a fonte (conferir no próximo build). |
+
+Limpeza: os 2 atendimentos de teste cancelados, os 2 pacotes excluídos (receitas saem do Financeiro) e os 2 serviços excluídos (ficam só como histórico); contagem de volta a "5 serviços ativos · 3 desativado(s)".
