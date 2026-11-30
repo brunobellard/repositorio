@@ -77,13 +77,20 @@ export default function DadosEstudio() {
   }
 
   async function pickLogo() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.6,
-      base64: true,
-    });
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+        base64: true,
+      });
+    } catch {
+      // Web: arquivo que não é imagem escolhido em "Todos os arquivos"
+      notify('Formato não aceito', 'Escolha uma imagem PNG, JPG ou WEBP.', 'info');
+      return;
+    }
     const asset = result.canceled ? null : result.assets[0];
     if (!asset?.base64) return;
     setUploading(true);
