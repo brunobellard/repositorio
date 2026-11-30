@@ -78,6 +78,20 @@ export default function AgendamentoDetalhe() {
   const duration = appt.services.reduce((t, s) => t + s.durationMin, 0);
   const income = transactions.find((t) => t.appointmentId === appt.id);
   const pkg = packages.find((p) => p.id === appt.clientPackageId);
+  // Mesmo resumo da ficha da cliente: usadas, agendadas (inclui esta) e quantas ainda dá para agendar
+  const pkgSummary = (() => {
+    if (!pkg) return '';
+    const left = pkg.totalSessions - pkg.usedSessions;
+    const credits = availableCredits(pkg, appointments);
+    const scheduled = Math.max(0, left - credits);
+    return [
+      `${pkg.usedSessions} de ${pkg.totalSessions} sessões usadas`,
+      scheduled ? `${scheduled} agendada${scheduled > 1 ? 's' : ''}` : '',
+      `${credits} para agendar`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  })();
   // O pacote paga uma sessão do serviço dele; outros serviços e o deslocamento são cobrados à parte
   const covered = packageCovered(appt, packages);
   const due = amountDue(appt, packages);
@@ -339,7 +353,7 @@ export default function AgendamentoDetalhe() {
         {pkg ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Pacote ${pkg.name}, ${pkg.totalSessions - pkg.usedSessions} de ${pkg.totalSessions} sessões restantes. Abrir o pacote`}
+            accessibilityLabel={`Pacote ${pkg.name}, ${pkgSummary}. Abrir o pacote`}
             onPress={() => router.push({ pathname: '/pacote/editar', params: { id: pkg.id } })}
             className="mt-3 flex-row items-center rounded-xl bg-primary-soft p-3 active:opacity-70">
             <Ionicons name="ticket-outline" size={16} color={colors.primaryDark} />
@@ -348,7 +362,7 @@ export default function AgendamentoDetalhe() {
                 {pkg.name}
               </Text>
               <Text className="text-xs text-primary-dark/80">
-                Restam {pkg.totalSessions - pkg.usedSessions} de {pkg.totalSessions} sessões
+                {pkgSummary}
                 {pkg.expiresAt ? ` · válido até ${pkg.expiresAt.split('-').reverse().join('/')}` : ''}
               </Text>
             </View>
