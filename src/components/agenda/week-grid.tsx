@@ -149,6 +149,7 @@ export function WeekGrid({
                   <Text
                     pointerEvents="none"
                     numberOfLines={3}
+                    maxFontSizeMultiplier={1}
                     style={{ position: 'absolute', top: 6, left: 2, right: 2 }}
                     className="text-center text-[9px] font-medium uppercase text-muted">
                     {off.reason ?? 'Folga'}

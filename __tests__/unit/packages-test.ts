@@ -8,6 +8,7 @@ import {
   feeFor,
   isExpired,
   packageCovered,
+  packageServiceIds,
   scheduledSessions,
   usablePackages,
 } from '@/lib/packages';
@@ -135,5 +136,18 @@ describe('valor a receber de sessão de pacote', () => {
   it('CT-PAC-14 pacote que não cobre os serviços não desconta', () => {
     const a = appt({ clientPackageId: 'p1', services: [{ serviceId: 's2', name: 'Pedicure', price: 40, durationMin: 45 }], totalPrice: 40 });
     expect(amountDue(a, packages)).toBe(40);
+  });
+});
+
+describe('serviços do pacote disponíveis para agendar (BUG-026)', () => {
+  it('CT-PAC-17 serviços de pacote ativo com sessões sobrando, mesmo se o serviço foi excluído', () => {
+    const pacotes = [
+      pkg({ id: 'p1', serviceIds: ['s1', 's9'] }),
+      pkg({ id: 'p2', serviceIds: ['s2'], status: 'completed' }),
+      pkg({ id: 'p3', serviceIds: ['s3'], clientId: 'c2' }),
+      pkg({ id: 'p4', serviceIds: ['s4'], totalSessions: 1, usedSessions: 1 }),
+    ];
+    expect([...packageServiceIds('c1', pacotes, [])].sort()).toEqual(['s1', 's9']);
+    expect(packageServiceIds(undefined, pacotes, []).size).toBe(0);
   });
 });

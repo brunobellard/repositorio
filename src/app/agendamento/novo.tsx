@@ -24,7 +24,7 @@ import {
   summarize,
   toRRule,
 } from '@/lib/recurrence';
-import { availableCredits, coversPackage, usablePackages } from '@/lib/packages';
+import { availableCredits, coversPackage, packageServiceIds, usablePackages } from '@/lib/packages';
 import { openUpgrade, requireFeature } from '@/lib/upgrade';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import {
@@ -70,8 +70,6 @@ export default function NovoAgendamento() {
   const editing = appointments.find((a) => a.id === params.editId);
   const editStart = editing ? new Date(editing.startsAt) : null;
   const editServiceIds = editing?.services.map((s) => s.serviceId) ?? [];
-  // Na edição, serviços desativados que já estavam no agendamento continuam aparecendo
-  const services = allServices.filter((s) => s.active || editServiceIds.includes(s.id));
 
   const initial = editStart ?? (params.date ? new Date(params.date) : new Date());
   const initialHasTime = !!editStart || (!!params.date && minutesOfDay(initial) !== 0);
@@ -91,6 +89,12 @@ export default function NovoAgendamento() {
     setTime(null);
   }
   const [clientId, setClientId] = useState<string | undefined>(editing?.clientId ?? params.clientId);
+  // Serviços para escolher: os ativos, os que já estavam no agendamento (edição) e os dos
+  // pacotes da cliente com sessões sobrando, mesmo desativados ou excluídos (BUG-026)
+  const pkgServiceIds = packageServiceIds(clientId, packages, appointments);
+  const services = allServices.filter(
+    (s) => s.active || editServiceIds.includes(s.id) || pkgServiceIds.has(s.id),
+  );
   const [query, setQuery] = useState('');
   const [newClient, setNewClient] = useState<{ name: string; whatsapp: string } | null>(null);
   const [serviceIds, setServiceIds] = useState<string[]>(editServiceIds);

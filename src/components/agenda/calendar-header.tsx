@@ -45,13 +45,15 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
 
   return (
     <View className="mx-4 rounded-card border border-line bg-surface px-3 pb-3 pt-3">
-      <View className={`flex-row items-center ${mode === 'grade' ? '' : 'mb-3'}`}>
+      {/* Sem espaço (fonte grande, tela estreita): o seletor desce para a linha de baixo em vez de cortar o mês */}
+      <View className={`flex-row flex-wrap items-center ${mode === 'grade' ? '' : 'mb-3'}`} style={{ rowGap: 8 }}>
+        <View className="mr-2 flex-row items-center" style={{ flexGrow: 1, flexShrink: 0 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Período anterior" onPress={() => shift(-1)} hitSlop={10} className="p-1">
           <Ionicons name="chevron-back" size={20} color={colors.ink} />
         </Pressable>
         {crossMonth ? (
           // Semana que passa de um mês para o outro (ex: 29/11 a 05/12): "Nov–Dez" e o ano embaixo
-          <View className="ml-1 flex-1">
+          <View className="ml-1" style={{ flexGrow: 1, flexShrink: 0 }}>
             <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="text-[15px] font-semibold leading-5 text-ink">
               {MONTHS[first.getMonth()].slice(0, 3)}–{MONTHS[last.getMonth()].slice(0, 3)}
             </Text>
@@ -62,14 +64,15 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
             </Text>
           </View>
         ) : (
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="ml-1 flex-1 text-[15px] font-semibold text-ink">
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexGrow: 1, flexShrink: 0 }} className="ml-1 text-[15px] font-semibold text-ink">
             {MONTHS[selected.getMonth()].slice(0, 3)} {selected.getFullYear()}
           </Text>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Próximo período" onPress={() => shift(1)} hitSlop={10} className="mr-2 p-1">
+        <Pressable accessibilityRole="button" accessibilityLabel="Próximo período" onPress={() => shift(1)} hitSlop={10} className="p-1">
           <Ionicons name="chevron-forward" size={20} color={colors.ink} />
         </Pressable>
-        <View>
+        </View>
+        <View className="ml-auto">
           <Segmented
             fit
             value={mode}

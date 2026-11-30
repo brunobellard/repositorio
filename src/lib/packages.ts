@@ -73,6 +73,23 @@ export function usablePackages(
 }
 
 /**
+ * Serviços dos pacotes da cliente que ainda têm sessões para agendar (BUG-026).
+ * Mesmo desativado ou excluído, o serviço de um pacote pago continua disponível para ela.
+ */
+export function packageServiceIds(
+  clientId: string | undefined,
+  packages: ClientPackage[],
+  appointments: Appointment[],
+): Set<string> {
+  if (!clientId) return new Set();
+  return new Set(
+    packages
+      .filter((p) => p.clientId === clientId && p.status === 'active' && !isExpired(p) && availableCredits(p, appointments) > 0)
+      .flatMap((p) => p.serviceIds ?? []),
+  );
+}
+
+/**
  * Quanto do atendimento o pacote já pagou: o preço de UMA sessão de cada serviço do pacote.
  * Outros serviços do mesmo horário e a taxa de deslocamento continuam sendo cobrados.
  * (Mesma conta feita no banco ao concluir.)
