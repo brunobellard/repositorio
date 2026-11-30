@@ -594,6 +594,20 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-026 · Média · Pacote com serviço excluído fica com as sessões presas
+**Onde:** Ajustes › Serviços e preços (excluir) + Novo agendamento (`src/app/agendamento/novo.tsx`, `usablePackages` em `src/lib/packages.ts`)
+**Passos:**
+1. Vender um pacote de 4 sessões de um serviço (ex.: "QA excluir 2") para uma cliente.
+2. Excluir esse serviço em Ajustes › Serviços e preços (o app confirma "Agendamentos, pacotes e o financeiro que já usaram este serviço continuam guardados").
+3. Abrir Novo agendamento para a cliente.
+
+**Esperado:** a cliente continua podendo usar as sessões que já pagou (ou o app avisa, antes de excluir, que há pacote ativo com sessões a usar).
+**Obtido:** o pacote continua na ficha como "Ativo · 0 de 4 sessões usadas · 4 para agendar", mas o serviço excluído não aparece na lista de serviços do novo agendamento, e a opção de usar o pacote só aparece quando os serviços do pacote estão escolhidos (`usablePackages` → `coversPackage`). Resultado: as 4 sessões pagas não podem mais ser agendadas, e não há como desfazer a exclusão. O mesmo já acontecia ao **desativar** o serviço, mas aí dava para reativar.
+**Correção sugerida:** no novo agendamento, mostrar também os serviços excluídos/desativados que fazem parte de um pacote ativo da cliente com créditos; ou, ao excluir, avisar "X pacotes ativos ainda têm sessões deste serviço" e só deixar excluir depois de concluídos/vencidos.
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -778,3 +792,31 @@ Limpeza: como a tela não tem "remover logo", o campo `logo_url` voltou a vazio 
 
 Observação (baixa):
 - Na web, se chegar ao seletor um arquivo que não é imagem nem vídeo (só acontece se a pessoa trocar o filtro da janela de arquivos para "Todos os arquivos"), o `expo-image-picker` lança "Unsupported file type: text/plain" sem tratamento (erro no console) e nada aparece na tela. Sugestão: `try/catch` em `pickLogo` com o aviso "Formato não aceito".
+
+## Regressão: excluir serviço e seletor Dia/Semana/Mês (commit 0323004) · 29/11/2026
+
+Web de produção (`entry-c9d66e53…`), conta de teste. SQL `20261213000000_excluir_servico.sql` rodado pelo usuário antes do deploy.
+
+### A) Excluir serviço
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Lixeira e confirmação | ✅ Cada linha tem "Excluir <nome>"; a confirmação diz "Excluir serviço? · "<nome>" sai da sua lista e não aparece mais para agendar. Agendamentos, pacotes e o financeiro que já usaram este serviço continuam guardados." |
+| 2 | Serviço nunca usado ("QA excluir 1", R$ 25) | ✅ `rpc/delete_service` 200, toast "Serviço excluído", contagem 6 → 5 ativos. Depois do F5 não volta, e não existe mais no banco. |
+| 3 | Serviço já usado ("QA excluir 2", R$ 30): 1 atendimento (04/12 10:00) e 1 pacote de 4 sessões (R$ 120) | ✅ Toast "Serviço excluído · O histórico com este serviço continua guardado."; sai da lista e da contagem (7 → 6 ativos, desativados continuam 3). Não aparece no novo agendamento, no vender pacote nem em `/agendar/qa-estudio`. Atendimento, comprovante ("QA excluir 2 · R$ 30,00 · Total R$ 30,00"), ficha da cliente e editar pacote ("QA excluir 2 · R$ 120,00 no Pix") continuam com nome e preço. Depois do F5 continua fora. ⚠️ Ver **BUG-026**: as 4 sessões do pacote ficaram sem como agendar. |
+| 4 | Excluir pela tela de edição ("QA excluir 3", nunca usado) | ✅ Botão "Excluir serviço" → mesma confirmação → toast e volta para a lista (5 ativos). |
+| 5 | Banco | ✅ Lido pela API com a sessão da conta (sem SQL Editor): só sobrou "QA excluir 2" com `active=false` e `removed_at` preenchido; "QA excluir 1" e "3" foram apagados de vez. |
+
+Limpeza: pacote de teste excluído (sai a receita de R$ 120 do Financeiro) e atendimento de teste cancelado; "QA excluir 2" fica no banco só como histórico (não aparece em lugar nenhum).
+
+### B) Seletor Dia/Semana/Mês na largura de celular
+
+Medido na semana atual ("Nov–Dez / 2026"), na semana de virada do ano ("Dez–Jan / 2026/27") e no Mês ("Dez 2026"). Para simular fonte maior, usei zoom da página (aumenta também os espaçamentos, então é um pouco mais rigoroso que a fonte do Android).
+
+| Largura | Fonte 100% | Fonte maior |
+|---|---|---|
+| 360 px | ✅ "Semana" em 1 linha; "Nov–Dez", "Dez–Jan", "2026/27" e "Nov 2026" inteiros | ⚠️ A 110% o título já corta ("Dez…"); a 130% some (largura 0). "Semana" segue em 1 linha. |
+| 390 px | ✅ tudo inteiro | ✅ 110% inteiro; ⚠️ 115% corta "Dez–Jan" e "Dez 2026" |
+| 412 px | ✅ tudo inteiro | ✅ 115% inteiro; ⚠️ 130% corta |
+
+Observação (baixa): com fonte grande o seletor ocupa a largura e o título do período encolhe até cortar ou sumir. Sugestão: deixar o título com largura mínima (ex.: `minWidth` + `adjustsFontSizeToFit`) ou passar o seletor para a linha de baixo quando não couber. Conferir no celular com a fonte do sistema em 110–130% no próximo build. Também na grade com fonte grande, o motivo da folga quebra no meio da palavra ("FÉRIA / S").
