@@ -90,10 +90,13 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  fit = false,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
+  /** Cada opção com a largura do próprio texto (em vez de partes iguais): para caber em espaço apertado */
+  fit?: boolean;
 }) {
   return (
     <View accessibilityRole="tablist" className="flex-row rounded-full bg-line/70 p-1">
@@ -105,8 +108,12 @@ export function Segmented<T extends string>({
           accessibilityLabel={o.label}
           accessibilityState={{ selected: value === o.value }}
           aria-selected={value === o.value}
-          className={`flex-1 items-center rounded-full px-3 py-1.5 ${value === o.value ? 'bg-surface' : ''}`}>
-          <Text className={`text-[13px] font-semibold ${value === o.value ? 'text-ink' : 'text-muted'}`}>
+          className={`${fit ? 'px-2.5' : 'flex-1 px-3'} items-center rounded-full py-1.5 ${value === o.value ? 'bg-surface' : ''}`}>
+          {/* Nunca quebra em duas linhas (ex: "Sem/ana" com a fonte do celular maior) */}
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+            className={`text-[13px] font-semibold ${value === o.value ? 'text-ink' : 'text-muted'}`}>
             {o.label}
           </Text>
         </Pressable>

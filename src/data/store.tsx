@@ -114,8 +114,9 @@ const toService = (r: any): Service => ({
   durationMin: r.duration_min,
   color: r.color ?? '#E8B4BC',
   active: r.active ?? true,
+  removed: !!r.removed_at,
 });
-const hm = (t: string | null) => (t ? String(t).slice(0, 5) : undefined);
+const hm =(t: string | null) => (t ? String(t).slice(0, 5) : undefined);
 const toHours = (r: any): BusinessHours => ({
   dayOfWeek: r.day_of_week,
   isOpen: r.is_open,
@@ -361,8 +362,11 @@ interface Store {
   uploadLogo: (base64: string, mimeType: string) => Promise<boolean>;
   saveService: (s: Omit<Service, 'id' | 'color'> & { id?: string }) => Promise<boolean>;
   setServiceActive: (id: string, active: boolean) => Promise<void>;
-  /** 'in_use' quando o serviço já aparece em agendamentos (aí só dá para desativar) */
-  deleteService: (id: string) => Promise<'ok' | 'in_use' | 'error'>;
+  /**
+   * 'deleted': apagado de vez (nunca foi usado). 'removed': já foi usado, então sai da lista
+   * e de onde se agenda, mas fica guardado para o histórico.
+   */
+  deleteService: (id: string) => Promise<'deleted' | 'removed' | 'error'>;
   saveBusinessHours: (hours: BusinessHours[]) => Promise<boolean>;
 
   // Atendimento a domicílio
@@ -1135,14 +1139,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
 
     async deleteService(id) {
-      const { error } = await supabase.from('services').delete().eq('id', id);
-      if (error?.code === '23503') return 'in_use';
+      // O banco decide: nunca usado é apagado; já usado sai da lista e fica para o histórico
+      const { data, error } = await supabase.rpc('delete_service', { p_id: id });
       if (error) {
         fail(error);
         return 'error';
       }
+      if (data === 'removido') {
+        setServices((list) => list.map((s) => (s.id === id ? { ...s, active: false, removed: true } : s)));
+        return 'removed';
+      }
       setServices((list) => list.filter((s) => s.id !== id));
-      return 'ok';
+      return 'deleted';
     },
 
     async saveBusinessHours(hours) {

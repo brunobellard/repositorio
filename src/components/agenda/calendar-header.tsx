@@ -52,7 +52,7 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
         {crossMonth ? (
           // Semana que passa de um mês para o outro (ex: 29/11 a 05/12): "Nov–Dez" e o ano embaixo
           <View className="ml-1 flex-1">
-            <Text numberOfLines={1} className="text-[15px] font-semibold leading-5 text-ink">
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="text-[15px] font-semibold leading-5 text-ink">
               {MONTHS[first.getMonth()].slice(0, 3)}–{MONTHS[last.getMonth()].slice(0, 3)}
             </Text>
             <Text numberOfLines={1} className="text-[11px] leading-3 text-muted">
@@ -62,15 +62,16 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
             </Text>
           </View>
         ) : (
-          <Text numberOfLines={1} className="ml-1 flex-1 text-[15px] font-semibold text-ink">
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="ml-1 flex-1 text-[15px] font-semibold text-ink">
             {MONTHS[selected.getMonth()].slice(0, 3)} {selected.getFullYear()}
           </Text>
         )}
         <Pressable accessibilityRole="button" accessibilityLabel="Próximo período" onPress={() => shift(1)} hitSlop={10} className="mr-2 p-1">
           <Ionicons name="chevron-forward" size={20} color={colors.ink} />
         </Pressable>
-        <View className="w-[168px]">
+        <View>
           <Segmented
+            fit
             value={mode}
             onChange={onModeChange}
             options={[

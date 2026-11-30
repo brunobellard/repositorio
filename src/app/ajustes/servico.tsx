@@ -9,7 +9,8 @@ import { serviceCategories } from '@/data/mock';
 import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { requireFeature } from '@/lib/upgrade';
-import { closeModal, confirmAction, notify } from '@/lib/confirm';
+import { closeModal } from '@/lib/confirm';
+import { confirmDeleteService } from '@/lib/delete-service';
 import { formatDuration } from '@/lib/dates';
 import { formatBRL, maskBRL, onlyDigits } from '@/lib/format';
 import { colors } from '@/theme/colors';
@@ -18,7 +19,7 @@ const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180];
 
 export default function EditarServico() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { services, saveService, deleteService, setServiceActive } = useStore();
+  const { services, saveService, deleteService } = useStore();
   const access = usePlanAccess();
   const insets = useSafeAreaInsets();
   const existing = services.find((s) => s.id === id);
@@ -56,22 +57,7 @@ export default function EditarServico() {
 
   function remove() {
     if (!existing) return;
-    confirmAction('Excluir serviço?', `"${existing.name}" será removido do catálogo.`, async () => {
-      const result = await deleteService(existing.id);
-      if (result === 'ok') closeModal();
-      if (result === 'in_use') {
-        confirmAction(
-          'Serviço já usado',
-          'Este serviço aparece no histórico de agendamentos, então não pode ser excluído. Quer desativá-lo? Ele some da tela de agendar, mas o histórico fica guardado.',
-          async () => {
-            await setServiceActive(existing.id, false);
-            notify('Serviço desativado');
-            closeModal();
-          },
-          'Desativar',
-        );
-      }
-    }, 'Excluir');
+    confirmDeleteService(existing, deleteService, closeModal);
   }
 
   return (

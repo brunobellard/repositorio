@@ -7,15 +7,18 @@ import { ListSkeleton } from '@/components/skeleton';
 import { Button, EmptyState, Toggle } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { confirmDeleteService } from '@/lib/delete-service';
 import { requireFeature } from '@/lib/upgrade';
 import { formatDuration } from '@/lib/dates';
 import { formatBRL } from '@/lib/format';
 import { colors } from '@/theme/colors';
 
 export default function ServicosScreen() {
-  const { services, setServiceActive, loading } = useStore();
+  const { services: allServices, setServiceActive, deleteService, loading } = useStore();
   const access = usePlanAccess();
   const insets = useSafeAreaInsets();
+  // Excluídos depois de usados ficam só para o histórico: não aparecem aqui
+  const services = allServices.filter((s) => !s.removed);
   const categories = [...new Set(services.map((s) => s.category))].sort();
   const activeCount = services.filter((s) => s.active).length;
 
@@ -63,6 +66,14 @@ export default function ServicosScreen() {
                         </Text>
                       </View>
                       <Ionicons name="chevron-forward" size={16} color={colors.muted} style={{ marginHorizontal: 8 }} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Excluir ${s.name}`}
+                      hitSlop={6}
+                      onPress={() => confirmDeleteService(s, deleteService)}
+                      className="mr-2 p-1.5 active:opacity-60">
+                      <Ionicons name="trash-outline" size={18} color={colors.muted} />
                     </Pressable>
                     <Toggle label={`${s.name} ativo`} value={s.active} onChange={(on) => {
                         // Reativar conta no limite de serviços ativos do plano

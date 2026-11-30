@@ -84,6 +84,11 @@ export interface Service {
   durationMin: number;
   color: string;
   active: boolean;
+  /**
+   * Excluído depois de já ter sido usado: some da lista e de onde se agenda,
+   * mas continua existindo para o histórico (agendamentos, pacotes, financeiro).
+   */
+  removed?: boolean;
 }
 
 export interface Client {
