@@ -19,7 +19,8 @@ Evidências em `docs/qa/evidencias/` (sem dados de clientes reais).
 **Razão social:** DataCore Intelligence (informada pelo responsável). Conferido localmente: Termos e Privacidade mostram "DataCore Intelligence (CPF/CNPJ 68.947.841/0001-44)".
 **Antes de publicar nas lojas:** trocar o e-mail provisório pelo de contato definitivo.
 **Reteste em produção (20/11/2026):** /termos e /privacidade mostram "DataCore Intelligence (CPF/CNPJ 68.947.841/0001-44)", o e-mail de contato provisório e "Última atualização: 20 de novembro de 2026"; nenhum dado fictício restante.
-**Status:** corrigido parcialmente · falta só o e-mail definitivo.
+**Reteste em produção (29/11/2026, commit 2b4eeb8):** /termos e /privacidade mostram a empresa "DataCore Solutions" (CPF/CNPJ 68.947.841/0001-44) e o e-mail definitivo contato@datacoresolutions.com.br; nenhum dado fictício ou provisório restante.
+**Status:** fechado.
 
 ---
 
@@ -742,3 +743,38 @@ Limpeza: os 5 atendimentos de teste ativos foram cancelados; o ajuste voltou a "
 Observações (baixa):
 - Texto da pergunta com "Sem deslocamento": "Quer deixar eles com sem deslocamento também?" (melhor: "Quer deixar eles sem deslocamento também?").
 - Toast com 1 pulado: "1 ficaram como estavam" (singular: "1 ficou como estava").
+
+## Regressão: segurança, CSP no site e logo só imagem até 2 MB (commit b951814) · 29/11/2026
+
+Web de produção (`entry-a0532752…`, só o `index.html` mudou), 398 px, conta de teste (plano Pro). SQL `20261212000000_logos_limite_upload.sql` rodado pelo usuário antes do deploy. A página traz `<meta http-equiv="Content-Security-Policy">` (default/script `'self'`, connect para Supabase, Sentry, PostHog, ViaCEP e exp.host) e `referrer` `strict-origin-when-cross-origin`.
+
+### A) CSP
+
+| Item | Resultado |
+|---|---|
+| Telas percorridas com um ouvinte de `securitypolicyviolation` | ✅ Nenhum bloqueio em: Agenda (Dia, Semana, Mês), Clientes, ficha da cliente, Financeiro, Ajustes, Dados do estúdio, Modelos de mensagem, Regiões, Novo agendamento, detalhe do atendimento, comprovante ("Baixar imagem" gera o PNG; download interceptado), página pública `/agendar/qa-estudio` (com serviço escolhido), `/confirmar/<código inválido>`, `/termos` e `/privacidade` (sem login). Console sem nenhuma mensagem "Content Security Policy". |
+| Exportar relatório e planilha | ⚠️ Não testado: em Clientes e Financeiro, "Exportar" mostra a oferta do plano Empresarial na conta de teste (Pro). |
+| PostHog | ✅ `us-assets.i.posthog.com/…/config` e `us.i.posthog.com/batch/` com 200. |
+| Supabase | ✅ REST, RPC e Storage com 200/201/204; imagem pública do Storage carrega (img-src). |
+| CEP (ViaCEP) | ✅ CEP público 01310-100 preencheu Rua, Bairro, Cidade e UF (`viacep.com.br/ws/…/json/` 200). Não foi salvo. |
+
+### B) Logo (Ajustes › Dados do estúdio)
+
+A conta não tinha logo. Arquivos gerados no navegador e entregues ao seletor de arquivo.
+
+| # | Caso | Resultado |
+|---|---|---|
+| 1 | PNG de 9 KB | ✅ Enviado (Storage 200), vira o logo e aparece na tela (imagem de 300 px carregada). |
+| 2a | PNG de 4,8 MB | ✅ "Imagem muito grande · O logo pode ter até 2 MB." Nada enviado. |
+| 2b | GIF e SVG | ✅ "Formato não aceito · Escolha uma imagem PNG, JPG ou WEBP." Nada enviado. |
+| 2c | Arquivo de texto | ✅ Nada enviado, mas sem mensagem (ver observação). |
+| 3 | Limite no próprio Storage (envio direto pela API com a sessão da conta, sem passar pelo app) | ✅ texto/plain e image/gif → 415 `InvalidMimeType`; PNG de 4,8 MB → 413 `EntityTooLarge`. Ou seja, o bucket está com o limite de 2 MB e só PNG/JPG/WEBP (não precisou do SQL Editor). |
+
+Limpeza: como a tela não tem "remover logo", o campo `logo_url` voltou a vazio pela API com a sessão da conta e o arquivo enviado foi apagado; a pasta da conta no bucket ficou vazia e a tela voltou a "Adicionar foto ou logo".
+
+### C) Login e logout na web
+
+✅ Login pelo usuário no painel funcionou como antes; "Sair" pergunta "Sair da conta?", volta para `/login` e apaga a sessão e a cópia local (`agenda-beleza:cache`). A criptografia do login e da cópia offline só existe no Android/iOS e não foi testada aqui.
+
+Observação (baixa):
+- Na web, se chegar ao seletor um arquivo que não é imagem nem vídeo (só acontece se a pessoa trocar o filtro da janela de arquivos para "Todos os arquivos"), o `expo-image-picker` lança "Unsupported file type: text/plain" sem tratamento (erro no console) e nada aparece na tela. Sugestão: `try/catch` em `pickLogo` com o aviso "Formato não aceito".
