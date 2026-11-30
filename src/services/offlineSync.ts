@@ -10,6 +10,7 @@ import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 
+import { secureStorage } from '@/lib/secure-storage';
 import type {
   Appointment,
   BusinessHours,
@@ -89,7 +90,7 @@ const outboxKey = (uid: string) => `agenda-beleza:outbox:v1:${uid}`;
 
 export async function loadSnapshot(uid: string): Promise<Snapshot | null> {
   try {
-    const raw = await AsyncStorage.getItem(cacheKey(uid));
+    const raw = await secureStorage.getItem(cacheKey(uid));
     if (!raw) return null;
     const snap = JSON.parse(raw) as Snapshot;
     // Cache de antes do pacote com vários serviços: tinha só serviceId (sem isso a agenda abria em branco)
@@ -105,7 +106,7 @@ export async function loadSnapshot(uid: string): Promise<Snapshot | null> {
 
 export async function saveSnapshot(uid: string, s: Omit<Snapshot, 'savedAt'>) {
   try {
-    await AsyncStorage.setItem(cacheKey(uid), JSON.stringify({ ...s, savedAt: new Date().toISOString() }));
+    await secureStorage.setItem(cacheKey(uid), JSON.stringify({ ...s, savedAt: new Date().toISOString() }));
   } catch {
     // sem espaço / navegador privado: segue sem cache
   }
@@ -153,7 +154,7 @@ export interface OutboxItem {
 
 export async function loadOutbox(uid: string): Promise<OutboxItem[]> {
   try {
-    const raw = await AsyncStorage.getItem(outboxKey(uid));
+    const raw = await secureStorage.getItem(outboxKey(uid));
     return raw ? (JSON.parse(raw) as OutboxItem[]) : [];
   } catch {
     return [];
@@ -162,8 +163,8 @@ export async function loadOutbox(uid: string): Promise<OutboxItem[]> {
 
 export async function saveOutbox(uid: string, items: OutboxItem[]) {
   try {
-    if (items.length) await AsyncStorage.setItem(outboxKey(uid), JSON.stringify(items));
-    else await AsyncStorage.removeItem(outboxKey(uid));
+    if (items.length) await secureStorage.setItem(outboxKey(uid), JSON.stringify(items));
+    else await secureStorage.removeItem(outboxKey(uid));
   } catch {
     // ignora
   }

@@ -69,7 +69,33 @@ if (!token) {
   }
 }
 
-// 3. Os .map não vão para o site
+// 3. Regra de conteúdo (CSP) na página: o EAS Hosting não deixa configurar cabeçalhos no modo
+// "single", então ela vai como <meta>. Só carrega script do próprio site e só conversa com os
+// serviços que o app usa (Supabase, Sentry, PostHog, ViaCEP e o envio de push da Expo).
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://*.supabase.co",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.posthog.com https://viacep.com.br https://exp.host",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+const indexHtml = path.join(DIST, 'index.html');
+const html = fs.readFileSync(indexHtml, 'utf8');
+if (!html.includes('Content-Security-Policy')) {
+  const withCsp = html.replace(
+    '<meta charset="utf-8" />',
+    `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />\n    <meta name="referrer" content="strict-origin-when-cross-origin" />`,
+  );
+  if (withCsp === html) throw new Error('[export-web] Não achei <meta charset> no index.html para inserir a CSP.');
+  fs.writeFileSync(indexHtml, withCsp);
+}
+
+// 4. Os .map não vão para o site
 const maps = listMaps(DIST);
 for (const file of maps) fs.rmSync(file);
 console.log(

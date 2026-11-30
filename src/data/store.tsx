@@ -444,6 +444,10 @@ const emptyProfile: Profile = {
 
 const StoreContext = createContext<Store | null>(null);
 
+/** Logo do estúdio: as mesmas regras do bucket "logos" no Storage */
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
 function fail(error: { code?: string; message?: string } | null) {
   // Limite do plano barrado pelo banco: mostra o aviso de upgrade em vez de um erro
   const limit = error?.message?.match(/PLAN_LIMIT:(\w+)/)?.[1];
@@ -1075,6 +1079,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
 
     async uploadLogo(base64, mimeType) {
+      // Mesmas regras do Storage (bucket "logos"): PNG, JPG ou WEBP de até 2 MB
+      if (!LOGO_TYPES.includes(mimeType)) {
+        notify('Formato não aceito', 'Escolha uma imagem PNG, JPG ou WEBP.', 'info');
+        return false;
+      }
+      if (Math.floor((base64.length * 3) / 4) > LOGO_MAX_BYTES) {
+        notify('Imagem muito grande', 'O logo pode ter até 2 MB. Escolha uma imagem menor.', 'info');
+        return false;
+      }
       const ext = mimeType.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
       // Nome novo a cada envio: evita o logo antigo ficar em cache
       const path = `${userId}/logo-${uniqueSuffix()}.${ext}`;

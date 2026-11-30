@@ -1,8 +1,9 @@
 import 'react-native-url-polyfill/auto';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+
+import { secureStorage } from '@/lib/secure-storage';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -11,8 +12,9 @@ export const isSupabaseConfigured = !!url && !!key;
 
 export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing-key', {
   auth: {
-    // No navegador (incluindo a renderização no servidor) o padrão do supabase-js já resolve
-    storage: Platform.OS === 'web' ? undefined : AsyncStorage,
+    // No navegador (incluindo a renderização no servidor) o padrão do supabase-js já resolve.
+    // No celular, o login fica criptografado (chave no Keychain/Keystore).
+    storage: Platform.OS === 'web' ? undefined : secureStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
