@@ -310,6 +310,8 @@ interface Store {
    * a regra das sessões que ficam no grupo ganha UNTIL, e o app não cria mais sessões nela.
    */
   closeOpenSeries: (groupId: string, from: Date) => Promise<void>;
+  /** Passa a usar (ou deixa de usar, com null) o crédito de um pacote neste agendamento em aberto */
+  setAppointmentPackage: (appointmentId: string, packageId: string | null) => Promise<boolean>;
   /** Agendamento avulso vira a 1ª sessão de uma série; cria as próximas datas. Devolve quantas criou. */
   extendIntoSeries: (appointmentId: string, nextStarts: string[], recurrenceRule: string) => Promise<number>;
   cancelAppointments: (ids: string[]) => Promise<boolean>;
@@ -1357,6 +1359,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const edited = appointments.find((a) => a.id === editedId);
       if (scope === 'following' && (shiftMs || serviceIds) && edited?.recurrenceGroupId && isOpenEnded(edited.recurrenceRule)) {
         await closeGroupRule(edited.recurrenceGroupId, edited.recurrenceRule!, new Date(edited.startsAt));
+      }
+      return true;
+    },
+
+    async setAppointmentPackage(appointmentId, packageId) {
+      const { error } = await supabase.rpc('set_appointment_package', {
+        p_appointment_id: appointmentId,
+        p_package_id: packageId,
+      });
+      if (error) return fail(error);
+      const { data } = await supabase.from('appointments').select(APPT_SELECT).eq('id', appointmentId).maybeSingle();
+      if (data) {
+        const fresh = toAppointment(data);
+        setAppointments((list) => list.map((a) => (a.id === appointmentId ? fresh : a)));
       }
       return true;
     },

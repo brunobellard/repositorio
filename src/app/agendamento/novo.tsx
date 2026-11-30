@@ -59,6 +59,7 @@ export default function NovoAgendamento() {
     addClient,
     updateAppointments,
     extendIntoSeries,
+    setAppointmentPackage,
     packages,
     online,
     serviceAreas,
@@ -105,7 +106,7 @@ export default function NovoAgendamento() {
   const [rule, setRule] = useState<RecurrenceRule>(NO_REPEAT);
   const [conflicts, setConflicts] = useState<{ date: Date; reason: string }[] | null>(null);
   const [askScope, setAskScope] = useState(false);
-  const [packageId, setPackageId] = useState<string | null>(null);
+  const [packageId, setPackageId] = useState<string | null>(editing?.clientPackageId ?? null);
   const [pickDate, setPickDate] = useState(false);
   // Atendimento a domicílio (modelos "A domicílio" e "Híbrido")
   const canHome = access.serviceMode !== 'fixed';
@@ -338,11 +339,21 @@ export default function NovoAgendamento() {
     setQuery('');
   }
 
-  // Pacotes pré-pagos da cliente que cobrem um dos serviços escolhidos (só ao criar)
-  const usable = editing ? [] : usablePackages(clientId, serviceIds, packages, appointments);
+  // Pacotes pré-pagos da cliente que cobrem os serviços escolhidos. Na edição, o pacote que o
+  // agendamento já usa continua na lista (a própria sessão ocupa o crédito dele)
+  const currentPackage = editing ? packages.find((p) => p.id === editing.clientPackageId) : undefined;
+  const usable = [
+    ...(currentPackage && coversPackage(currentPackage, serviceIds) ? [currentPackage] : []),
+    ...usablePackages(clientId, serviceIds, packages, appointments).filter((p) => p.id !== currentPackage?.id),
+  ];
   const chosenPackage = usable.find((p) => p.id === packageId);
-  const sessionsNeeded = Math.max(1, occurrences.length);
-  const packageShort = chosenPackage ? availableCredits(chosenPackage, appointments) < sessionsNeeded : false;
+  // Na edição só esta sessão usa o pacote (as próximas de uma série nova não usam)
+  const sessionsNeeded = editing ? 1 : Math.max(1, occurrences.length);
+  const packageShort =
+    chosenPackage && chosenPackage.id !== currentPackage?.id
+      ? availableCredits(chosenPackage, appointments) < sessionsNeeded
+      : false;
+  const packageChanged = !!editing && (chosenPackage?.id ?? null) !== (editing.clientPackageId ?? null);
 
   const canSave = !!client && selectedServices.length > 0 && timeValid && !packageShort && addressOk && !saving;
   // O que ainda falta, na ordem da tela (UX-03): o botão fica tocável e mostra/rola até a primeira pendência
@@ -474,7 +485,7 @@ export default function NovoAgendamento() {
     const notesChanged = notes.trim() !== (editing.notes ?? '');
     const changed = !!shiftMs || servicesChanged || notesChanged;
     // Nada mudou: só fecha
-    if (!changed && !nextDates.length) {
+    if (!changed && !packageChanged && !nextDates.length) {
       closeModal();
       return;
     }
@@ -496,6 +507,8 @@ export default function NovoAgendamento() {
             },
             scope,
           );
+      // Crédito de pacote só nesta sessão (depois dos serviços: a troca de serviços pode tirar o pacote antigo)
+      if (ok && packageChanged) ok = await setAppointmentPackage(editing.id, chosenPackage?.id ?? null);
       if (ok && nextDates.length) {
         added = await extendIntoSeries(
           editing.id,

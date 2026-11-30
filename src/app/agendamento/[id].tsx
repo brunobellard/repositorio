@@ -335,6 +335,27 @@ export default function AgendamentoDetalhe() {
           <Text className="text-[15px] font-semibold text-ink">{appt.clientPackageId ? 'A receber' : 'Total'}</Text>
           <Text className="text-[15px] font-semibold text-ink">{formatBRL(due)}</Text>
         </View>
+        {/* Pacote usado nesta sessão: toque para ver ou corrigir (nome, sessões, validade) */}
+        {pkg ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Pacote ${pkg.name}, ${pkg.totalSessions - pkg.usedSessions} de ${pkg.totalSessions} sessões restantes. Abrir o pacote`}
+            onPress={() => router.push({ pathname: '/pacote/editar', params: { id: pkg.id } })}
+            className="mt-3 flex-row items-center rounded-xl bg-primary-soft p-3 active:opacity-70">
+            <Ionicons name="ticket-outline" size={16} color={colors.primaryDark} />
+            <View className="ml-2 flex-1">
+              <Text numberOfLines={1} className="text-[14px] font-semibold text-primary-dark">
+                {pkg.name}
+              </Text>
+              <Text className="text-xs text-primary-dark/80">
+                Restam {pkg.totalSessions - pkg.usedSessions} de {pkg.totalSessions} sessões
+                {pkg.expiresAt ? ` · válido até ${pkg.expiresAt.split('-').reverse().join('/')}` : ''}
+              </Text>
+            </View>
+            <Text className="mr-1 text-[13px] font-semibold text-primary-dark">Editar</Text>
+            <Ionicons name="chevron-forward" size={14} color={colors.primaryDark} />
+          </Pressable>
+        ) : null}
         {appt.locationType === 'home_service' ? (
           <Pressable accessibilityRole="button"
             onPress={() =>
