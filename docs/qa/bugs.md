@@ -836,3 +836,31 @@ Web de produção (`entry-7e1d1973…`), conta de teste. Criei os serviços "QA 
 | 5 | Rótulo da folga na grade | ✅ A 100% e 110% "FÉRIAS" fica em 1 linha. A 130% de zoom da página ainda quebra ("FÉRIA/S"), como previsto: o zoom da web aumenta tudo; no celular o rótulo não cresce mais com a fonte (conferir no próximo build). |
 
 Limpeza: os 2 atendimentos de teste cancelados, os 2 pacotes excluídos (receitas saem do Financeiro) e os 2 serviços excluídos (ficam só como histórico); contagem de volta a "5 serviços ativos · 3 desativado(s)".
+
+## Regressão: pacote nos detalhes e crédito de pacote ao editar (commit c7c7d79) · 30/11/2026
+
+Web de produção (`entry-abec4e5b…`), conta de teste. SQL `20261214000000_pacote_ao_editar.sql` rodado pelo usuário antes do deploy. Vendi "Pacote 4x QA Manicure" (R$ 200, Pix, validade 90 dias → 28/02/2027) para a cliente fictícia "QA Telefone Colado".
+
+### A) Cartão do pacote nos detalhes
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Agendamento com crédito do pacote (07/12 10:00) | ✅ Abaixo do total ("Crédito do pacote − R$ 50,00 · A receber R$ 0,00") aparece o cartão "Pacote 4x QA Manicure · Restam 4 de 4 sessões · válido até 28/02/2027 · Editar". |
+| 2 | Tocar no cartão | ✅ Abre `/pacote/editar?id=…` do pacote certo ("0 sessões usadas · 1 agendada"). |
+| 3 | Agendamento sem pacote | ✅ Sem cartão. |
+
+### B) Crédito do pacote ao editar
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Agendamento sem pacote (07/12 11:00) → editar → marcar | ✅ A opção aparece ("Usar crédito do pacote · Pacote 4x QA Manicure · Restam 4 de 4 sessões (1 já agendada)"). Salvo: "A receber R$ 0,00" e o cartão aparece. Depois do F5 a ficha mostra "0 de 4 sessões usadas · 2 agendadas · 2 para agendar". |
+| 2 | Editar e desmarcar | ✅ Volta a "Total R$ 50,00", sem cartão; o crédito volta (só 1 agendamento ligado ao pacote). |
+| 3 | Trocar o serviço do pacote (QA Manicure → Pedicure) | ✅ A opção some; ao salvar aparece "Tirar do pacote? · Sem todos os serviços do pacote "Pacote 4x QA Manicure", esta sessão deixa de usar o pacote…" e o atendimento fica Pedicure R$ 40, sem pacote. |
+| 4 | Pacote sem sessão livre (reduzido para 1 sessão, já agendada) | ✅ Não aparece como opção para outro agendamento da cliente; no próprio agendamento que já usa o pacote ele continua aparecendo ("Restam 1 de 1 sessões (1 já agendada)"). |
+| 5 | Só o pacote numa sessão de série (semanal, 09/12, 16/12, 23/12) | ✅ Editando a de 16/12 e marcando o pacote, salvou sem perguntar "só esta / esta e as próximas"; só a de 16/12 ficou com o pacote, horário e regra da série iguais. |
+| 6 | `rpc/set_appointment_package` pela API (sessão da conta) | ✅ Pacote de outra cliente → "Pacote não encontrado para esta cliente"; agendamento concluído → "Só dá para mudar o pacote de um agendamento em aberto"; sem os serviços do pacote → "O atendimento precisa ter todos os serviços do pacote"; sem sessão livre → "O pacote não tem mais sessões disponíveis"; pacote vencido (validade trocada para 01/11/2026 só para o teste e depois devolvida) → "Pacote vencido ou encerrado"; agendamento inexistente → "Agendamento não encontrado"; sem login → 401. Válido → 200, e `null` desfaz → 200. |
+
+Limpeza: os 5 agendamentos de teste cancelados (incluindo a série) e o pacote excluído (a receita sai do Financeiro).
+
+Observação (baixa):
+- O cartão dos detalhes mostra "Restam 4 de 4 sessões" mesmo com sessões já agendadas (o rótulo de leitor de tela também: "4 de 4 sessões restantes"); a ficha mostra "2 agendadas · 2 para agendar" e o formulário "(1 já agendada)". Sugestão: no cartão, "Restam 4 de 4 sessões (2 agendadas)" ou "2 para agendar", como na ficha.
