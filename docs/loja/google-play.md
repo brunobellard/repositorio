@@ -179,7 +179,11 @@ e por isso não entram na declaração.
 2. Baixar o `.aab` no EAS e subir em **Teste > Teste interno** no Play Console.
 3. Conta **pessoal**: fazer o **teste fechado com 12 testadores por 14 dias** antes de pedir produção.
    Conta de **organização** (DataCore Solutions, com D-U-N-S): pode ir direto para produção.
-4. Em **Produção**, criar uma versão com o mesmo `.aab` e enviar para revisão.
+4. **Antes de liberar para o público:** configurar um SMTP próprio no Supabase (Authentication > Emails >
+   Set up SMTP, por exemplo com o Resend) e colar os e-mails em português de
+   [docs/supabase/emails](../supabase/emails/README.md). O envio padrão do Supabase manda poucos e-mails por hora,
+   e sem ele a confirmação de cadastro e o "Esqueci minha senha" falham.
+5. Em **Produção**, criar uma versão com o mesmo `.aab` e enviar para revisão.
 
 Depois do primeiro envio manual, os próximos podem sair pelo terminal com `eas submit`
 (precisa de uma chave de conta de serviço do Google Cloud, criada no Play Console).

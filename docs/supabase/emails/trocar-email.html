@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirme a troca de e-mail</title>
+</head>
+<body style="margin:0;padding:0;background:#FAF8F6;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Confirme a troca do e-mail da sua conta no Bellaflow.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF8F6;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border:1px solid #EFE9E7;border-radius:16px;">
+        <tr>
+          <td style="padding:32px 28px 8px 28px;font-family:Arial,Helvetica,sans-serif;">
+            <p style="margin:0 0 24px 0;font-size:22px;font-weight:bold;color:#A0566E;">Bellaflow</p>
+            <h1 style="margin:0 0 12px 0;font-size:20px;line-height:28px;color:#2A2326;">Confirme a troca de e-mail</h1>
+            <p style="margin:0 0 16px 0;font-size:15px;line-height:22px;color:#2A2326;">Recebemos um pedido para trocar o e-mail da sua conta no Bellaflow de {{ .Email }} para {{ .NewEmail }}.</p><p style="margin:0 0 16px 0;font-size:15px;line-height:22px;color:#2A2326;">Toque no botão abaixo para confirmar.</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:8px 28px 24px 28px;">
+            <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#A0566E;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;text-decoration:none;padding:14px 28px;border-radius:12px;">Confirmar troca</a>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 28px 28px 28px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#6F6569;">
+            <p style="margin:0;">Se não foi você que pediu, ignore este e-mail e troque sua senha no app.</p>
+            <p style="margin:12px 0 0 0;">Se o botão não abrir, copie este endereço no navegador:<br>
+            <a href="{{ .ConfirmationURL }}" style="color:#A0566E;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:16px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#6F6569;">Bellaflow · Agenda de Beleza<br>Este é um e-mail automático, não precisa responder.</p>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
