@@ -125,7 +125,8 @@ Faixa etária: **18 anos ou mais**. O app não é destinado a crianças.
 ### Permissões sensíveis
 O app pede **Contatos (READ_CONTACTS)**, que não é uma permissão restrita do Google Play (não exige
 formulário próprio), mas precisa aparecer na "Segurança dos dados" e na Política de Privacidade (já está,
-seção 2). A permissão de escrever nos contatos está bloqueada no app.
+seção 2). A permissão de escrever nos contatos está bloqueada no app, assim como "sobrepor a outros apps"
+(`SYSTEM_ALERT_WINDOW`, que vem por padrão do React Native e o app não usa).
 
 ---
 
