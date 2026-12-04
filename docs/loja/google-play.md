@@ -56,14 +56,13 @@ PACOTES E FINANCEIRO
 • O app controla as sessões usadas e as que faltam agendar
 • Receitas, despesas e taxas da maquininha descontadas automaticamente
 • Recibo para enviar pelo WhatsApp
-• Exporte clientes e financeiro em planilha ou PDF
 
 FEITO PARA O CELULAR
 • Funciona sem internet: a agenda abre mesmo no modo avião
 • Login por digital ou Face ID
 • Seus dados e o login ficam criptografados no aparelho
 
-Comece grátis. Seus dados são seus: você pode exportar ou excluir sua conta quando quiser.
+Comece grátis. Seus dados são seus: você pode excluir sua conta quando quiser.
 ```
 
 ---
@@ -214,7 +213,9 @@ Como funciona no código:
    | `intermediario` | R$ 19,90 | R$ 199,00 |
    | `empresarial` | R$ 49,90 | R$ 499,00 |
 
-   Ative os 6 base plans. Não crie oferta de teste grátis no Google (o teste de 14 dias já é do próprio app).
+   **Por enquanto, crie só `basico` e `intermediario`**: o Empresarial está "em breve" no app
+   (`comingSoon` em `src/constants/plans.ts`). Crie `empresarial` quando ele for lançado.
+   Ative os base plans. Não crie oferta de teste grátis no Google (o teste de 14 dias já é do próprio app).
    Em cada base plan, deixe "Período de carência" ligado (padrão), para quem tiver falha no cartão não perder
    o plano na hora.
 4. **Conta no RevenueCat** — criar o projeto "Bellaflow" e adicionar o app **Google Play** com o pacote

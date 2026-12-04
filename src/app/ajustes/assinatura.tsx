@@ -113,6 +113,10 @@ export default function Assinatura() {
                   <View className="rounded-full bg-primary px-2.5 py-1">
                     <Text className="text-[11px] font-semibold text-on-primary">{p.highlight}</Text>
                   </View>
+                ) : p.comingSoon ? (
+                  <View className="rounded-full bg-primary-soft px-2.5 py-1">
+                    <Text className="text-[11px] font-semibold text-primary-dark">Em breve</Text>
+                  </View>
                 ) : null}
               </View>
               <Text className="text-[13px] text-muted">{p.tagline}</Text>
@@ -138,6 +142,8 @@ export default function Assinatura() {
 
               {isCurrent ? (
                 <Button title="Seu plano atual" variant="secondary" disabled />
+              ) : p.comingSoon ? (
+                <Button title="Em breve" variant="secondary" disabled />
               ) : (
                 <Button
                   title={

@@ -41,6 +41,8 @@ export interface Plan {
   price: { monthly: number; yearly: number };
   tagline: string;
   highlight?: string;
+  /** Ainda não está à venda: aparece na tela de planos como "Em breve", sem botão de assinar */
+  comingSoon?: boolean;
   limits: PlanLimits;
   /** Benefícios mostrados no card (o que o plano adiciona) */
   benefits: string[];
@@ -102,6 +104,7 @@ export const PLANS: Record<PlanTier, Plan> = {
     name: 'Empresarial',
     price: { monthly: 49.9, yearly: 499 },
     tagline: 'Para estúdios com equipe',
+    comingSoon: true,
     limits: { clients: null, appointmentsPerMonth: null, activeServices: null },
     benefits: [
       'Tudo do Intermediário',

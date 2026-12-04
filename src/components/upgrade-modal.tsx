@@ -35,23 +35,38 @@ export function UpgradeHost() {
               <Ionicons name="sparkles" size={18} color={colors.primaryDark} />
             </View>
             <View className="ml-3 flex-1">
-              <Text className="text-[14px] font-semibold text-primary-dark">Disponível no plano {plan.name}</Text>
-              <Text className="text-[12px] text-primary-dark">
-                a partir de {formatBRL(plan.price.monthly)}/mês · ou {formatBRL(plan.price.yearly)}/ano
-              </Text>
+              {plan.comingSoon ? (
+                <>
+                  <Text className="text-[14px] font-semibold text-primary-dark">Em breve no plano {plan.name}</Text>
+                  <Text className="text-[12px] text-primary-dark">Estamos preparando este plano. Avisaremos quando chegar.</Text>
+                </>
+              ) : (
+                <>
+                  <Text className="text-[14px] font-semibold text-primary-dark">Disponível no plano {plan.name}</Text>
+                  <Text className="text-[12px] text-primary-dark">
+                    a partir de {formatBRL(plan.price.monthly)}/mês · ou {formatBRL(plan.price.yearly)}/ano
+                  </Text>
+                </>
+              )}
             </View>
           </View>
-          <Button
-            title={`Assinar o ${plan.name}`}
-            icon="arrow-forward"
-            onPress={() => {
-              close();
-              router.push({ pathname: '/ajustes/assinatura', params: { plan: plan.tier } });
-            }}
-          />
-          <Pressable accessibilityRole="button" onPress={close} className="mt-1 items-center py-3">
-            <Text className="text-[15px] font-medium text-muted">Agora não</Text>
-          </Pressable>
+          {plan.comingSoon ? (
+            <Button title="Entendi" onPress={close} />
+          ) : (
+            <>
+              <Button
+                title={`Assinar o ${plan.name}`}
+                icon="arrow-forward"
+                onPress={() => {
+                  close();
+                  router.push({ pathname: '/ajustes/assinatura', params: { plan: plan.tier } });
+                }}
+              />
+              <Pressable accessibilityRole="button" onPress={close} className="mt-1 items-center py-3">
+                <Text className="text-[15px] font-medium text-muted">Agora não</Text>
+              </Pressable>
+            </>
+          )}
         </View>
       ) : null}
     </Sheet>

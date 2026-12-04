@@ -9,7 +9,7 @@
 import { Linking, Platform } from 'react-native';
 import Purchases, { PURCHASES_ERROR_CODE, type PurchasesError } from 'react-native-purchases';
 
-import type { BillingCycle } from '@/constants/plans';
+import { PLANS, type BillingCycle } from '@/constants/plans';
 import { currentSubscriptionId, productId, SUBSCRIPTION_IDS, type PaidTier } from '@/lib/billing-products';
 import { supabase } from '@/lib/supabase';
 import type { BillingProvider, CheckoutResult } from '@/services/billing';
@@ -43,6 +43,9 @@ export const revenueCatProvider: BillingProvider | null = API_KEY
       id: 'revenuecat',
 
       async startCheckout(tier: PaidTier, cycle: BillingCycle, userId: string): Promise<CheckoutResult> {
+        if (PLANS[tier].comingSoon) {
+          return { status: 'unavailable', message: `O plano ${PLANS[tier].name} chega em breve.` };
+        }
         await identify(userId);
         const wanted = productId(tier, cycle);
         const products = await Purchases.getProducts(Object.values(SUBSCRIPTION_IDS));
