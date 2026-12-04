@@ -17,9 +17,9 @@ Se o app mudar (novo dado coletado, nova permissão), atualize a seção "Segura
 | Categoria | **Empresas** (Business) |
 | Tags sugeridas | Agenda, Agendamento, Salão de beleza, Gestão de negócios |
 | E-mail de contato | contato@datacoresolutions.com.br |
-| Site | https://projeto-app-beleza.expo.app |
-| Política de privacidade | https://projeto-app-beleza.expo.app/privacidade |
-| Exclusão de conta (URL) | https://projeto-app-beleza.expo.app/excluir-conta |
+| Site | https://bellaflow.expo.app |
+| Política de privacidade | https://bellaflow.expo.app/privacidade |
+| Exclusão de conta (URL) | https://bellaflow.expo.app/excluir-conta |
 
 ### Descrição curta (até 80)
 
@@ -137,7 +137,7 @@ Respostas gerais:
 |---|---|
 | O app coleta ou compartilha dados do usuário? | **Sim** |
 | Todos os dados são criptografados em trânsito? | **Sim** (HTTPS em tudo) |
-| O usuário pode pedir a exclusão dos dados? | **Sim**, no app e em https://projeto-app-beleza.expo.app/excluir-conta |
+| O usuário pode pedir a exclusão dos dados? | **Sim**, no app e em https://bellaflow.expo.app/excluir-conta |
 | Os dados são compartilhados com terceiros? | **Não** (Supabase, Expo, Sentry e PostHog são prestadores de serviço que tratam os dados em nosso nome; pela definição do Google, isso não conta como compartilhamento) |
 
 Dados coletados (marcar **Coletado**, **não compartilhado**):

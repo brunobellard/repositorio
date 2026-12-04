@@ -2,7 +2,7 @@
 import { Platform } from 'react-native';
 
 /**
- * Ex: https://projeto-app-beleza.expo.app
+ * Ex: https://bellaflow.expo.app
  * Usa EXPO_PUBLIC_WEB_URL; se não existir, o mesmo endereço do link de agendamento.
  */
 export function webBaseUrl(): string | null {

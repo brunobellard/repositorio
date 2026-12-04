@@ -115,7 +115,7 @@ Como a Opção B não filtra por origem, a própria função ignora tudo que nã
 
 ## 5. Testar o fluxo completo
 
-1. Abra o link público (`https://projeto-app-beleza.expo.app/agendar/<seu-link>`) e agende.
+1. Abra o link público (`https://bellaflow.expo.app/agendar/<seu-link>`) e agende.
 2. O push chega em segundos. Tocar nele abre a **Agenda** no dia do agendamento.
 3. Se não chegar: Supabase → **Edge Functions → notify-new-booking → Logs**.
    - `401`: o segredo do webhook não confere com o `WEBHOOK_SECRET`.
