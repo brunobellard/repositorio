@@ -52,7 +52,7 @@ export function LegalDocumentView({ doc, compact = false }: { doc: LegalDocument
 }
 
 /** Página pública e responsiva para os textos legais (Termos de Uso e Política de Privacidade). */
-export function LegalPage({ doc, current }: { doc: LegalDocument; current: 'terms' | 'privacy' }) {
+export function LegalPage({ doc, current }: { doc: LegalDocument; current: 'terms' | 'privacy' | 'deletion' }) {
   const insets = useSafeAreaInsets();
   const { from } = useLocalSearchParams<{ from?: string }>();
   // Aberta de dentro do app: sempre há como voltar. Visitante direto no site: não há para onde voltar.
@@ -87,10 +87,10 @@ export function LegalPage({ doc, current }: { doc: LegalDocument; current: 'term
             <AppLogo size={36} />
             <Text className="ml-2.5 flex-1 text-[16px] font-bold text-ink">{LEGAL_INFO.appName}</Text>
             <Link
-              href={{ pathname: current === 'terms' ? '/privacidade' : '/termos', params: from ? { from } : {} }}
+              href={{ pathname: current === 'privacy' ? '/termos' : '/privacidade', params: from ? { from } : {} }}
               replace
               className="text-[13px] font-medium text-primary-dark">
-              {current === 'terms' ? 'Política de Privacidade' : 'Termos de Uso'}
+              {current === 'privacy' ? 'Termos de Uso' : 'Política de Privacidade'}
             </Link>
           </View>
 

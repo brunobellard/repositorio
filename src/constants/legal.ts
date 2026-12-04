@@ -11,7 +11,7 @@ export const LEGAL_INFO = {
   document: '68.947.841/0001-44',
   /** E-mail para suporte, privacidade e pedidos do titular (LGPD art. 18) */
   contactEmail: 'contato@datacoresolutions.com.br',
-  updatedAt: '29 de novembro de 2026',
+  updatedAt: '4 de dezembro de 2026',
 };
 
 /** Um bloco de texto: parágrafo (string) ou lista de itens (string[]). */
@@ -74,6 +74,7 @@ export const PRIVACY: LegalDocument = {
           'na página pública de agendamento: as etapas percorridas (por exemplo, serviços escolhidos e agendamento enviado), de forma anônima, sem nome, WhatsApp, endereço IP nem cookies de rastreamento. Esses registros ficam ligados ao estúdio da página e não são enviados ao PostHog. Se a página apresentar um erro, o relatório de erro (sem dados de quem está agendando) pode ser enviado ao Sentry.',
         ],
         'Biometria: o login por digital ou Face ID é feito inteiramente pelo sistema do seu aparelho. Nunca recebemos nem armazenamos sua impressão digital ou imagem do rosto.',
+        'Contatos do celular: só quando você usa "Importar contatos do celular", e com a sua permissão, o app lê o nome e os telefones da agenda do aparelho para mostrar a lista. Apenas os contatos que você marcar são enviados e cadastrados como clientes; os demais não saem do aparelho. O app nunca altera nem apaga a agenda do celular, e você pode retirar a permissão a qualquer momento nos ajustes do aparelho.',
       ],
     },
     {
@@ -282,6 +283,66 @@ export const TERMS: LegalDocument = {
     {
       heading: '13. Contato',
       body: [`Dúvidas sobre estes Termos podem ser enviadas ${contact}.`],
+    },
+  ],
+};
+
+/**
+ * Página pública de exclusão de conta (/excluir-conta). O Google Play exige um endereço na web
+ * onde a pessoa saiba como pedir a exclusão, inclusive sem ter o app instalado.
+ */
+export const ACCOUNT_DELETION: LegalDocument = {
+  title: 'Excluir sua conta',
+  intro: `Esta página explica como excluir sua conta do ${appName} e o que acontece com os seus dados. O ${appName} é oferecido por ${operator}.`,
+  sections: [
+    {
+      heading: '1. Pelo aplicativo (na hora)',
+      body: [
+        [
+          `Abra o ${appName} no celular ou no navegador e entre na sua conta.`,
+          'Vá em Ajustes > Dados do estúdio.',
+          'Toque em "Excluir minha conta" e confirme.',
+        ],
+        'A exclusão é imediata e não pode ser desfeita. Antes, se quiser, exporte seus clientes e o financeiro em planilha ou PDF (conforme o plano).',
+      ],
+    },
+    {
+      heading: '2. Sem acesso ao aplicativo',
+      body: [
+        contactEmail
+          ? `Envie um e-mail para ${contactEmail} a partir do e-mail cadastrado na conta, com o assunto "Excluir minha conta". Para sua segurança, podemos pedir uma confirmação de que a conta é sua. A exclusão é feita em até 15 dias, e avisamos quando estiver concluída.`
+          : `Fale com a gente ${contact}, a partir do e-mail cadastrado na conta, pedindo a exclusão. A exclusão é feita em até 15 dias.`,
+      ],
+    },
+    {
+      heading: '3. O que é apagado',
+      body: [
+        [
+          'sua conta e o acesso (e-mail e senha);',
+          'os dados do estúdio: perfil, serviços, preços, horários, folgas, modelos de mensagem e configurações;',
+          'clientes, agendamentos, pacotes, financeiro e anotações;',
+          'o logo e os demais arquivos enviados;',
+          'os registros de uso ligados à conta, no nosso banco e na ferramenta de análise de uso (PostHog).',
+        ],
+      ],
+    },
+    {
+      heading: '4. O que pode ficar guardado por um tempo',
+      body: [
+        [
+          'cópias de segurança do banco de dados, sobrescritas em até 30 dias;',
+          'relatórios de erro (Sentry), sem nome, e-mail, telefone ou dados das clientes, apagados em até 90 dias;',
+          'registros de acesso, por 6 meses, como exige o Marco Civil da Internet (Lei nº 12.965/2014);',
+          'documentos fiscais de assinaturas pagas, pelo prazo exigido por lei.',
+        ],
+        'Depois desses prazos, nada fica guardado.',
+      ],
+    },
+    {
+      heading: '5. É cliente de um estúdio?',
+      body: [
+        `Se você é cliente de um estúdio que usa o ${appName} e quer apagar seus dados, fale primeiro com o estúdio: ele é o responsável pelo seu cadastro. Também podemos ajudar a encaminhar o pedido ${contact}.`,
+      ],
     },
   ],
 };
