@@ -8,7 +8,7 @@
     "scheme": "projetoappbeleza",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.brunobellard.projetoappbeleza"
+      "bundleIdentifier": "com.datacoresolutions.bellaflow"
     },
     "android": {
       "adaptiveIcon": {
@@ -25,7 +25,7 @@
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS"
       ],
-      "package": "com.brunobellard.projeto_app_beleza"
+      "package": "com.datacoresolutions.bellaflow"
     },
     "web": {
       "bundler": "metro",
@@ -85,7 +85,8 @@
         }
       ],
       "expo-localization",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
