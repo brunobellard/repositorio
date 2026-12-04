@@ -875,3 +875,21 @@ Web de produção (`entry-ae5348ef…`). Na web a cobrança segue desligada de p
 | 2 | `/excluir-conta` sem login | ✅ Abre deslogado ("Excluir sua conta", "Última atualização: 4 de dezembro de 2026", DataCore Solutions, e-mail contato@datacoresolutions.com.br) com o link "Política de Privacidade" no topo. Aberta direto (visitante do site) não mostra voltar nem "Entendi", de propósito (`legal-page`: só com `?from=app`); com `?from=app` aparecem "Voltar" e "Entendi", e os dois saem da página (deslogado, vão para `/login`). |
 | 3 | Ajustes › Assinatura (logado) | ✅ Ajustes mostra "Plano Intermediário · Assinatura ativa · Ver planos"; a tela de planos é a mesma de antes ("Mudar para o Básico", "Seu plano atual", "Assinar o Empresarial"). "Assinar o Empresarial" mostra "Assinatura em breve · O pagamento das assinaturas ainda não foi ativado. Em breve você poderá assinar por aqui." Não aparecem "Restaurar compras", "Gerenciar assinatura" nem texto da Google Play; nenhuma janela nem chamada de rede nova ao tocar. |
 | 4 | Console e bundle | ✅ Nenhum bloqueio de CSP (ouvinte de `securitypolicyviolation`) e console sem erros. Nos 13 JS carregados não há `react-native-purchases`/`RNPurchases`/`api.revenuecat.com`; "RevenueCat" só aparece nos textos da Política. Rede só para o próprio site, Supabase e PostHog. |
+
+## Regressão: novo endereço bellaflow.expo.app e plano Empresarial "Em breve" (commits 2110846 e 9e3d143) · 04/12/2026
+
+Web de produção no novo endereço `https://bellaflow.expo.app` (build `__common-62e6576c…`, `entry-131520a5…`), largura de celular. O endereço antigo (`projeto-app-beleza.expo.app`) ainda responde com o build anterior; daqui para frente os testes usam só o novo. Como é outro site, o login do endereço antigo não vale: o usuário entrou de novo no painel.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Link de agendamento | ✅ "Compartilhar link de agendamento" (Ajustes) copia `https://bellaflow.expo.app/agendar/qa-estudio`; em Dados do estúdio o link mostrado, o "Copiar link" e o "WhatsApp" usam o mesmo endereço. Aberto sem login, a página de agendamento carrega com os serviços (sessão tirada do navegador por alguns segundos e devolvida, sem digitar senha). |
+| 2 | Link de confirmação nas mensagens | ✅ Confirmação e lembrete no WhatsApp (interceptados, nada enviado) terminam com "Confirme ou cancele seu horário: https://bellaflow.expo.app/confirmar/<código>"; o link abre no novo endereço com o horário certo. |
+| 3 | Páginas públicas | ✅ `/privacidade`, `/termos` e `/excluir-conta` abrem em bellaflow.expo.app, com os links entre elas relativos. Nenhum "projeto-app-beleza" no HTML nem nos JS carregados; "bellaflow.expo.app" só no `__common`. |
+| 4 | "Esqueci minha senha" | ✅ Feito pelo usuário: o e-mail "Reset your password" chegou (04/12, 18:31) e o link "Reset password" abriu `https://bellaflow.expo.app/redefinir-senha` com "Crie uma nova senha". |
+| 5 | Ajustes › Assinatura | ✅ Card Empresarial com o selo "Em breve" e o botão "Em breve" desabilitado; "Mudar para o Básico" ativo e "Seu plano atual" (Intermediário) como antes. |
+| 6 | Exportar em Clientes e Financeiro | ✅ Os dois abrem "Relatórios em PDF e planilha · Em breve no plano Empresarial · Estamos preparando este plano. Avisaremos quando chegar." só com "Entendi", que fecha o aviso; sem "Assinar". |
+| 7 | Console | ✅ Sem erros nem bloqueios de CSP; rede só para o próprio site, Supabase e PostHog. |
+
+Limpeza: o atendimento de teste criado para o item 2 (11/12 10:00, cliente fictícia "QA Telefone Colado") foi cancelado.
+
+Observação (baixa): o e-mail de redefinição ainda é o modelo padrão do Supabase, em inglês ("Reset your password", remetente "Supabase Auth", rodapé "powered by Supabase"). Sugestão: personalizar em Supabase › Authentication › Email Templates (texto em português com o nome Bellaflow) e, para trocar o remetente, configurar um SMTP próprio.
