@@ -864,3 +864,14 @@ Limpeza: os 5 agendamentos de teste cancelados (incluindo a série) e o pacote e
 
 Observação (baixa):
 - O cartão dos detalhes mostra "Restam 4 de 4 sessões" mesmo com sessões já agendadas (o rótulo de leitor de tela também: "4 de 4 sessões restantes"); a ficha mostra "2 agendadas · 2 para agendar" e o formulário "(1 já agendada)". Sugestão: no cartão, "Restam 4 de 4 sessões (2 agendadas)" ou "2 para agendar", como na ficha.
+
+## Regressão: assinaturas pelo Google Play com RevenueCat, parte web (commit c0f0cff) · 04/12/2026
+
+Web de produção (`entry-ae5348ef…`). Na web a cobrança segue desligada de propósito; a compra no Android (build novo + Play Console + RevenueCat) e a Edge Function `billing-sync` (não publicada) ficam para depois; as regras dela estão nos testes unitários `__tests__/unit/billing-test.ts` (CT-PAG-01..05).
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | `/privacidade`, seção 4 e transferência internacional | ✅ Seção 4 tem "RevenueCat (RevenueCat, Inc.): confirmação das assinaturas compradas pelo Google Play, identificadas pelo código interno da conta (não recebe dados de cartão nem dados das clientes);" e o último item da lista termina em "…cobrança das assinaturas pela web.". Transferência internacional: "Supabase, Expo, Sentry, PostHog e RevenueCat". |
+| 2 | `/excluir-conta` sem login | ✅ Abre deslogado ("Excluir sua conta", "Última atualização: 4 de dezembro de 2026", DataCore Solutions, e-mail contato@datacoresolutions.com.br) com o link "Política de Privacidade" no topo. Aberta direto (visitante do site) não mostra voltar nem "Entendi", de propósito (`legal-page`: só com `?from=app`); com `?from=app` aparecem "Voltar" e "Entendi", e os dois saem da página (deslogado, vão para `/login`). |
+| 3 | Ajustes › Assinatura (logado) | ✅ Ajustes mostra "Plano Intermediário · Assinatura ativa · Ver planos"; a tela de planos é a mesma de antes ("Mudar para o Básico", "Seu plano atual", "Assinar o Empresarial"). "Assinar o Empresarial" mostra "Assinatura em breve · O pagamento das assinaturas ainda não foi ativado. Em breve você poderá assinar por aqui." Não aparecem "Restaurar compras", "Gerenciar assinatura" nem texto da Google Play; nenhuma janela nem chamada de rede nova ao tocar. |
+| 4 | Console e bundle | ✅ Nenhum bloqueio de CSP (ouvinte de `securitypolicyviolation`) e console sem erros. Nos 13 JS carregados não há `react-native-purchases`/`RNPurchases`/`api.revenuecat.com`; "RevenueCat" só aparece nos textos da Política. Rede só para o próprio site, Supabase e PostHog. |
