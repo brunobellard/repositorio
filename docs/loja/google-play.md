@@ -177,8 +177,17 @@ e por isso não entram na declaração.
    npx.cmd eas-cli@latest build --platform android --profile production
    ```
 2. Baixar o `.aab` no EAS e subir em **Teste > Teste interno** no Play Console.
-3. Conta **pessoal**: fazer o **teste fechado com 12 testadores por 14 dias** antes de pedir produção.
-   Conta de **organização** (DataCore Solutions, com D-U-N-S): pode ir direto para produção.
+3. A conta do Play Console é de **organização** (DataCore Solutions): sem o teste fechado de 12 testadores
+   por 14 dias (exigido só de contas pessoais), dá para ir do teste interno direto para a produção.
+   Para isso a conta precisa do **D-U-N-S** (grátis, até 30 dias úteis):
+   - Veja se a empresa já tem: https://my.dnb.com/lookup. Se não, peça em https://www.dnb.com/duns/get-a-duns.html
+     ("I have an International-based business") ou pelo representante no Brasil, https://www.cialdnb.com/pt-br/contato/
+   - Razão social e endereço precisam ser **idênticos** no cartão CNPJ, na D&B e no perfil de pagamentos de
+     organização do Google.
+   - O Google pede ainda: documento do responsável, site, e-mail e telefone verificados (e-mail do domínio da
+     empresa, não Gmail; aparece na loja).
+   - Se a conta foi criada como pessoal, ela vira organização ao criar um perfil de pagamentos do tipo
+     organização e vinculá-lo ao Play Console (o contrário não existe).
 4. **Antes de liberar para o público:** configurar um SMTP próprio no Supabase (Authentication > Emails >
    Set up SMTP, por exemplo com o Resend) e colar os e-mails em português de
    [docs/supabase/emails](../supabase/emails/README.md). O envio padrão do Supabase manda poucos e-mails por hora,
