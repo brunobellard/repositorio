@@ -184,8 +184,67 @@ e por isso não entram na declaração.
 Depois do primeiro envio manual, os próximos podem sair pelo terminal com `eas submit`
 (precisa de uma chave de conta de serviço do Google Cloud, criada no Play Console).
 
-### Antes de ativar as assinaturas
-Hoje o botão "Assinar" só mostra "em breve". Quando a cobrança for ativada, o Google exige que
-assinaturas de recursos do app vendidas **dentro do app Android** usem o **Google Play Billing**
-(no código já existe a opção RevenueCat em `src/services/billing.ts`). Cobrar por Pix/cartão
-dentro do app Android, por fora da Play Store, viola a política e pode tirar o app da loja.
+---
+
+## 6. Assinaturas (Google Play Billing + RevenueCat)
+
+No app Android, a assinatura é cobrada pelo **Google Play Billing** (exigência do Google; cobrar por
+Pix/cartão por fora, dentro do app Android, pode tirar o app da loja). O RevenueCat confere a compra
+com o Google e avisa o nosso servidor. Na web, a assinatura continua "em breve".
+
+Como funciona no código:
+- `src/services/revenuecat.native.ts`: compra, troca de plano, "Restaurar compras" e "Gerenciar assinatura".
+- `supabase/functions/billing-sync`: grava `plan_tier`, `subscription_status` e `billing_cycle` no perfil.
+  Chamada pelo app depois da compra e pelo webhook do RevenueCat (renovação, cancelamento, falha de pagamento).
+  O plano nunca vem do app: a função pergunta ao RevenueCat.
+- Sem a variável `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, o botão continua "em breve".
+
+### Passo a passo (nesta ordem)
+
+1. **Perfil de pagamentos** — Play Console > Configuração > Perfil de pagamentos: dados da DataCore
+   Solutions (CNPJ) e conta bancária.
+2. **Build com a cobrança** — gerar um `.aab` novo (o SDK de compras já vem nele) e enviar ao **Teste interno**.
+   O Google só libera criar assinaturas depois que existe um build com a permissão de cobrança.
+3. **Criar as assinaturas** — Play Console > Monetizar > Produtos > Assinaturas. Os ids precisam ser exatamente estes:
+
+   | ID da assinatura | Base plan `mensal` (renova a cada mês) | Base plan `anual` (renova a cada ano) |
+   |---|---|---|
+   | `basico` | R$ 9,90 | R$ 99,00 |
+   | `intermediario` | R$ 19,90 | R$ 199,00 |
+   | `empresarial` | R$ 49,90 | R$ 499,00 |
+
+   Ative os 6 base plans. Não crie oferta de teste grátis no Google (o teste de 14 dias já é do próprio app).
+   Em cada base plan, deixe "Período de carência" ligado (padrão), para quem tiver falha no cartão não perder
+   o plano na hora.
+4. **Conta no RevenueCat** — criar o projeto "Bellaflow" e adicionar o app **Google Play** com o pacote
+   `com.datacoresolutions.bellaflow`.
+5. **Ligar o RevenueCat ao Google** — seguir o guia do RevenueCat "Google Play service credentials":
+   criar uma conta de serviço no Google Cloud, dar acesso a ela no Play Console (Usuários e permissões:
+   ver dados financeiros e gerenciar pedidos e assinaturas) e enviar o JSON dela ao RevenueCat.
+   **Esse JSON é segredo: nunca no repositório.** Pode levar até 36 h para o Google liberar o acesso.
+6. **Notificações do Google** — no RevenueCat, app Google Play > "Google developer notifications": ele mostra
+   um tópico do Pub/Sub; colar esse tópico no Play Console > Monetizar > Configuração de monetização >
+   Notificações do desenvolvedor em tempo real.
+7. **Produtos no RevenueCat** — Product catalog > Products > importar os 6 produtos do Google
+   (`basico:mensal`, `basico:anual`, ...). Entitlements e Offerings são opcionais (o app compra pelo id).
+8. **Função no Supabase** — publicar e guardar os segredos (pelo terminal, logado no Supabase CLI):
+   ```powershell
+   npx.cmd supabase functions deploy billing-sync --no-verify-jwt
+   npx.cmd supabase secrets set REVENUECAT_SECRET_KEY=sk_... REVENUECAT_WEBHOOK_SECRET=<texto aleatório longo>
+   ```
+   A `sk_` sai do RevenueCat (Project settings > API keys > Secret API keys, versão v1).
+   **Nunca** coloque a `sk_` no app, no `.env.local` ou no repositório.
+9. **Webhook** — RevenueCat > Integrations > Webhooks: URL
+   `https://<projeto>.supabase.co/functions/v1/billing-sync` e, em Authorization header,
+   `Bearer <o mesmo REVENUECAT_WEBHOOK_SECRET>`. Enviar o evento de teste: deve responder 200.
+10. **Chave pública no app** — RevenueCat > API keys > chave pública do app Google Play (`goog_...`):
+    colocar em `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` no `.env.local` **e** nas variáveis do EAS
+    (ambientes preview e production), e gerar um build novo.
+11. **Testar** — no Play Console > Configuração > Teste de licença, adicionar seu e-mail Google. Com o app
+    instalado pelo Teste interno, assinar: o Google não cobra de testadores de licença e as renovações
+    ficam aceleradas (o mensal renova em 5 minutos). Conferir no app que o plano mudou e no RevenueCat que a compra apareceu.
+
+### Segurança dos dados (acrescentar quando a cobrança for ligada)
+| Tipo no formulário | O que é | Obrigatório? | Finalidade |
+|---|---|---|---|
+| Informações financeiras › Histórico de compras | assinaturas compradas (RevenueCat) | Opcional | Funcionalidade do app, Gerenciamento da conta |

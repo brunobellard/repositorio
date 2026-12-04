@@ -103,7 +103,8 @@ export const PRIVACY: LegalDocument = {
           'Sentry (Functional Software, Inc.): recebimento dos relatórios de erro e de desempenho do app;',
           'PostHog (PostHog, Inc.): análise dos registros de uso do app logado, sem dados das clientes do estúdio;',
           'Apple e Google: distribuição do app e, quando houver, processamento das assinaturas pelas lojas;',
-          'provedores de pagamento que venham a ser usados para cobrança das assinaturas.',
+          'RevenueCat (RevenueCat, Inc.): confirmação das assinaturas compradas pelo Google Play, identificadas pelo código interno da conta (não recebe dados de cartão nem dados das clientes);',
+          'provedores de pagamento que venham a ser usados para cobrança das assinaturas pela web.',
         ],
         'Quando você usa o botão de WhatsApp ou de e-mail, a mensagem é enviada pelo aplicativo do seu aparelho, sob as regras desses serviços.',
         'Também podemos compartilhar dados quando exigido por lei, por ordem judicial ou por autoridade competente.',
@@ -112,7 +113,7 @@ export const PRIVACY: LegalDocument = {
     {
       heading: '5. Transferência internacional',
       body: [
-        'Alguns fornecedores armazenam dados em servidores fora do Brasil, principalmente nos Estados Unidos (por exemplo, Supabase, Expo, Sentry e PostHog). Nesses casos, a transferência segue o art. 33 da LGPD, com cláusulas contratuais e garantias de proteção compatíveis com a lei brasileira.',
+        'Alguns fornecedores armazenam dados em servidores fora do Brasil, principalmente nos Estados Unidos (por exemplo, Supabase, Expo, Sentry, PostHog e RevenueCat). Nesses casos, a transferência segue o art. 33 da LGPD, com cláusulas contratuais e garantias de proteção compatíveis com a lei brasileira.',
         'Para o Sentry e o PostHog, enviamos apenas o mínimo descrito na seção 2: o código interno da conta, o plano e registros técnicos e de uso já sem e-mail, nome, CPF/CNPJ, telefone, endereço ou anotações.',
       ],
     },

@@ -7,6 +7,7 @@ import { openLegal } from '@/components/legal-page';
 import { Button, Card, Segmented } from '@/components/ui';
 import { PLANS, planRank, yearlySavings, type BillingCycle, type PlanTier } from '@/constants/plans';
 import { useAuth } from '@/data/auth';
+import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { notify } from '@/lib/confirm';
 import { formatBRL } from '@/lib/format';
@@ -20,7 +21,9 @@ export default function Assinatura() {
   const { session } = useAuth();
   const access = usePlanAccess();
   const [cycle, setCycle] = useState<BillingCycle>(access.billingCycle ?? 'monthly');
-  const [busy, setBusy] = useState<PlanTier | null>(null);
+  const [busy, setBusy] = useState<PlanTier | 'restore' | null>(null);
+  const store = useStore();
+  const viaPlay = billingProvider.id === 'revenuecat';
 
   async function subscribe(tier: Exclude<PlanTier, 'free'>) {
     if (busy || !session) return;
@@ -28,10 +31,41 @@ export default function Assinatura() {
     try {
       const r = await billingProvider.startCheckout(tier, cycle, session.user.id);
       if (r.status === 'unavailable') notify('Assinatura em breve', r.message, 'info');
+      if (r.status === 'purchased') {
+        await store.refresh();
+        notify('Assinatura confirmada', `Obrigado! O plano ${PLANS[tier].name} já está ativo.`, 'success');
+      }
     } catch (e) {
-      notify('Não foi possível abrir o pagamento', e instanceof Error ? e.message : undefined);
+      notify('Não foi possível concluir a assinatura', e instanceof Error ? e.message : undefined);
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function restore() {
+    if (busy || !session || !billingProvider.restore) return;
+    setBusy('restore');
+    try {
+      const found = await billingProvider.restore(session.user.id);
+      await store.refresh();
+      notify(
+        found ? 'Assinatura recuperada' : 'Nenhuma assinatura encontrada',
+        found ? 'Seu plano foi atualizado.' : 'Não há assinatura ativa nesta conta Google.',
+        found ? 'success' : 'info',
+      );
+    } catch (e) {
+      notify('Não foi possível restaurar', e instanceof Error ? e.message : undefined);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function manage() {
+    if (!session || !billingProvider.manageSubscription) return;
+    try {
+      await billingProvider.manageSubscription(session.user.id);
+    } catch (e) {
+      notify('Não foi possível abrir a Play Store', e instanceof Error ? e.message : undefined);
     }
   }
 
@@ -64,7 +98,9 @@ export default function Assinatura() {
           const p = PLANS[tier];
           const featured = !!p.highlight;
           const suggested = params.plan === tier;
-          const isCurrent = access.subscriptionStatus === 'active' && access.subscribedPlan === tier;
+          // Mesmo plano em outro ciclo (mensal -> anual) pode ser trocado
+          const isCurrent =
+            access.subscriptionStatus === 'active' && access.subscribedPlan === tier && access.billingCycle === cycle;
           const price = cycle === 'monthly' ? p.price.monthly : p.price.yearly;
           return (
             <View
@@ -107,7 +143,9 @@ export default function Assinatura() {
                   title={
                     busy === tier
                       ? 'Abrindo pagamento…'
-                      : planRank(tier) < planRank(access.currentPlan) && access.subscriptionStatus === 'active'
+                      : access.subscriptionStatus === 'active' && access.subscribedPlan === tier
+                        ? `Mudar para o ${cycle === 'yearly' ? 'anual' : 'mensal'}`
+                        : planRank(tier) < planRank(access.currentPlan) && access.subscriptionStatus === 'active'
                         ? `Mudar para o ${p.name}`
                         : `Assinar o ${p.name}`
                   }
@@ -127,9 +165,25 @@ export default function Assinatura() {
         <Text className="mt-1 text-[13px] leading-5 text-muted">{PLANS.free.benefits.join(' · ')}.</Text>
       </Card>
 
+      {viaPlay ? (
+        <View className="mt-4 flex-row justify-center gap-6">
+          <Text
+            accessibilityRole="button"
+            className="text-[13px] font-medium text-primary-dark"
+            onPress={restore}>
+            {busy === 'restore' ? 'Restaurando…' : 'Restaurar compras'}
+          </Text>
+          <Text accessibilityRole="button" className="text-[13px] font-medium text-primary-dark" onPress={manage}>
+            Gerenciar assinatura
+          </Text>
+        </View>
+      ) : null}
+
       <Text className="mt-4 text-center text-[11px] leading-4 text-muted">
-        Cancele quando quiser. Ao fim do teste grátis, sem assinatura, a conta passa para o plano Free e seus dados
-        continuam guardados.
+        {viaPlay
+          ? 'A assinatura é cobrada pela sua conta Google Play e renova automaticamente a cada mês ou ano, até você cancelar na Play Store (Gerenciar assinatura). '
+          : 'Cancele quando quiser. '}
+        Ao fim do teste grátis, sem assinatura, a conta passa para o plano Free e seus dados continuam guardados.
       </Text>
       <Text className="mt-3 text-center text-[12px] text-muted">
         <Text className="font-medium text-primary-dark" onPress={() => openLegal('terms')}>

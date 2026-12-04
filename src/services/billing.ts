@@ -1,16 +1,17 @@
 // Cobrança das assinaturas.
 //
-// Estrutura pronta para conectar um provedor de pagamento sem mexer nas telas:
-//   * RevenueCat  — compras dentro do app (Google Play / App Store), ideal para o app móvel
-//   * Stripe ou Mercado Pago — checkout pela web (Pix, cartão, boleto)
+// Provedor ativo: RevenueCat (Google Play Billing) no app Android, ligado pela variável
+// EXPO_PUBLIC_REVENUECAT_ANDROID_KEY (ver src/services/revenuecat.native.ts).
+// Na web e sem a chave, a assinatura aparece como "em breve" (cobrança pela web: Stripe ou Mercado Pago, depois).
 //
-// Fluxo esperado com qualquer provedor:
-//   1. o app chama startCheckout(plano, ciclo) e o provedor cobra a cliente;
-//   2. o provedor avisa o nosso backend (webhook) -> uma Edge Function com a
-//      service role atualiza profiles.plan_tier / subscription_status / billing_cycle;
+// Fluxo:
+//   1. o app chama startCheckout(plano, ciclo) e a loja cobra a profissional;
+//   2. a Edge Function billing-sync (chamada pelo app e pelo webhook do RevenueCat), com a service role,
+//      confere a compra no RevenueCat e atualiza profiles.plan_tier / subscription_status / billing_cycle;
 //   3. o app recarrega o perfil e libera os recursos.
 // A profissional nunca altera o próprio plano pelo app: o banco bloqueia (migração de planos).
 import type { BillingCycle, PlanTier } from '@/constants/plans';
+import { revenueCatProvider } from '@/services/revenuecat';
 
 export type CheckoutResult =
   | { status: 'redirected' } // abriu o pagamento (web/loja)
@@ -21,6 +22,8 @@ export type CheckoutResult =
 export interface BillingProvider {
   readonly id: 'none' | 'revenuecat' | 'stripe' | 'mercadopago';
   startCheckout(plan: Exclude<PlanTier, 'free'>, cycle: BillingCycle, userId: string): Promise<CheckoutResult>;
+  /** Recupera uma assinatura já paga (troca de celular, reinstalação). Devolve true se achou uma ativa. */
+  restore?(userId: string): Promise<boolean>;
   /** Abrir a área de gerenciamento/cancelamento da assinatura */
   manageSubscription?(userId: string): Promise<void>;
 }
@@ -36,7 +39,6 @@ const notConfigured: BillingProvider = {
   },
 };
 
-/** Troque aqui pelo provedor escolhido (ex: revenueCatProvider, stripeProvider). */
-export const billingProvider: BillingProvider = notConfigured;
+export const billingProvider: BillingProvider = revenueCatProvider ?? notConfigured;
 
 export const billingConfigured = () => billingProvider.id !== 'none';
