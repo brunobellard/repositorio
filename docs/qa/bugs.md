@@ -943,3 +943,14 @@ Web de produção (`entry-181aaccf…`). Os modelos "Reset password" e "Confirm 
 | 4 | Confirmar cadastro | ⏳ Não testado: exige criar conta nova em produção com um e-mail novo (fica para quando houver um e-mail de teste e a confirmação estiver ligada no Supabase). |
 
 Observação (baixa): nas telas "Link inválido ou expirado" de `/redefinir-senha` e `/confirmar-email` não há botão; o texto manda pedir outro link no app ou entrar, mas a pessoa precisa digitar o endereço do login. Sugestão: botão "Ir para o login" (`/login`).
+
+## Reteste: botão "Ir para o login" nas telas de link inválido (commit cf6b5cc) · 04/12/2026
+
+Web de produção (`entry-7fbec70a…`), largura de 360 px. Corrige a observação baixa do teste de 18c1d11.
+
+| # | Tela | Resultado |
+|---|---|---|
+| 1 | `/redefinir-senha?token_hash=x&type=recovery` | ✅ "Link inválido ou expirado" com o botão "Ir para o login" logo abaixo do texto; tocar leva a `/login`. |
+| 2 | `/confirmar-email?token_hash=x&type=email` e `/confirmar-email` sem parâmetros | ✅ Mesma tela e mesmo botão; tocar leva a `/login`. Sem parâmetros, nenhuma chamada ao servidor. |
+| 3 | Largura de celular | ✅ Nas três, o botão tem a largura do conteúdo (312 px, alinhado ao texto, de x=24 a 336 em 360), sem corte e sem rolagem horizontal. |
+| 4 | Console | ✅ Só os 403 esperados do `auth/v1/verify` com código falso. |
