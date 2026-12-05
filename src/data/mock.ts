@@ -168,10 +168,10 @@ function buildTransactions(): MockTransaction[] {
       occurredAt: a.endsAt,
     }));
   const expenses: MockTransaction[] = [
-    { id: 'e1', type: 'despesa', amount: 189.9, category: 'Materiais', description: 'Kit esmaltes em gel (12 cores)', occurredAt: atMinutes(addDays(today, -5), 11 * 60).toISOString() },
-    { id: 'e2', type: 'despesa', amount: 64.5, category: 'Descartáveis', description: 'Lixas, palitos e toucas', occurredAt: atMinutes(addDays(today, -3), 18 * 60).toISOString() },
+    { id: 'e1', type: 'despesa', amount: 189.9, category: 'Materiais', description: 'Reposição de produtos', occurredAt: atMinutes(addDays(today, -5), 11 * 60).toISOString() },
+    { id: 'e2', type: 'despesa', amount: 64.5, category: 'Descartáveis', description: 'Toalhas, luvas e descartáveis', occurredAt: atMinutes(addDays(today, -3), 18 * 60).toISOString() },
     { id: 'e3', type: 'despesa', amount: 900, category: 'Aluguel', description: 'Aluguel da sala', occurredAt: atMinutes(addDays(today, -10), 9 * 60).toISOString() },
-    { id: 'e4', type: 'despesa', amount: 120, category: 'Materiais', description: 'Fios para cílios 0.07', occurredAt: atMinutes(addDays(today, -1), 19 * 60).toISOString() },
+    { id: 'e4', type: 'despesa', amount: 120, category: 'Materiais', description: 'Materiais de trabalho', occurredAt: atMinutes(addDays(today, -1), 19 * 60).toISOString() },
   ];
   return [...incomes, ...expenses];
 }
