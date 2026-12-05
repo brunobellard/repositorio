@@ -982,3 +982,37 @@ Web de produção (`__common-09553c02…`), conta de teste. Para os nomes longos
 Limpeza: os 3 agendamentos de teste cancelados e o serviço temporário excluído (fica só como histórico); contagem de volta a "5 serviços ativos · 3 desativado(s)".
 
 Observação (baixa): na grade, se o atendimento tem mais serviços do que cabem no bloco, os que sobram somem sem aviso (pelo código: um bloco de 1 h com 3 serviços mostra nome, hora e só o 1º serviço; não montei esse caso na tela). Sugestão: na última linha que couber, "+ N serviços".
+
+## Testes com conta nova: confirmação de cadastro, avisos de plano e dados de exemplo · 05/12/2026
+
+Web de produção (`bellaflow.expo.app`, versão 65d8581). Com autorização do usuário, ele criou uma conta nova pelo site (e-mail e senha digitados por ele); no fim a conta foi excluída pela tela (Ajustes › Dados do estúdio › Excluir minha conta, confirmação "EXCLUIR", `functions/v1/delete-account` 200). Para os planos, o usuário rodou SQL só nessa conta nova (Free: `subscription_status='canceled'`; Básico: `plan_tier='basic', subscription_status='active'`).
+
+### 1) E-mail de confirmação de cadastro
+
+⏳ Não testável hoje: o cadastro (`auth/v1/signup` 200) já devolveu a sessão e o app abriu logado, sem enviar e-mail. Ou seja, a **confirmação de e-mail está desligada** no Supabase (Authentication › Sign In / Providers › Email › "Confirm email"). O modelo "Confirm sign up" e a página `/confirmar-email` (link inválido com "Ir para o login") já foram conferidos antes; o fluxo completo só pode ser testado se a opção for ligada. Uma primeira tentativa de cadastro voltou 422 antes da que deu certo (motivo não visto; costuma ser senha curta ou e-mail já cadastrado).
+
+### 2) Avisos de upgrade
+
+| Plano da conta | Recurso | Resultado |
+|---|---|---|
+| Teste grátis (Intermediário, 14 dias) | — | Conta nova começa em `pro`/`trialing` até 19/12; nada bloqueado. |
+| Free | Compartilhar link de agendamento | ✅ "Link de agendamento online · Disponível no plano Intermediário · a partir de R$ 19,90/mês · ou R$ 199,00/ano · Assinar o Intermediário / Agora não" (Ajustes mostra o selo "Intermediário" na linha). |
+| Free | Retorno de clientes | ✅ "Retorno de clientes … Disponível no plano Intermediário" com os mesmos botões. |
+| Free | Pacotes (Financeiro › Vender pacote) | ✅ "Pacotes pré-pagos … Disponível no plano Intermediário". |
+| Free | Exportar em Clientes e Financeiro | ✅ "Relatórios em PDF e planilha … Disponível no plano Intermediário · Assinar o Intermediário" (não mais "Em breve no plano Empresarial"). |
+| Free | Cor personalizada | ✅ "Cor personalizada … Disponível no plano Intermediário". |
+| Free | Paletas de cores | ✅ "Paletas de cores … Disponível no plano Básico · a partir de R$ 9,90/mês · Assinar o Básico". |
+| Free | "Assinar o Intermediário" no aviso | ✅ Abre a tela de planos: "Plano Free", "Assinar o Básico", "Assinar o Intermediário" e Empresarial "Em breve" (desabilitado); Intermediário lista "Clientes e financeiro em planilha e PDF" e o Empresarial não lista relatórios. |
+| Básico | Exportar, Pacotes, Cor personalizada | ✅ Os três mostram "Disponível no plano Intermediário". |
+| Básico | Paletas | ✅ Liberadas, sem aviso. Ajustes mostra "Plano Básico · Assinatura ativa". |
+
+### 3) Carregar e remover os dados de exemplo (conta em teste grátis)
+
+| Item | Resultado |
+|---|---|
+| Carregar | ✅ "Carregar dados de exemplo?" → "Pronto! Os dados de exemplo foram adicionados.": 12 clientes (`is_example`), 17 atendimentos, 13 transações, 3 folgas e taxas típicas de maquininha (crédito 4,99%, débito 1,99%). |
+| Anotações | ✅ As 12 servem para qualquer estúdio (ex.: Juliana "Prefere horários pela manhã. Pele sensível: avisar antes de usar produto novo.", Camila "Alergia a produtos com fragrância forte.", Renata "Alérgica a látex."; Gabriela e Tatiane sem anotação). Nenhuma cita unha, cílios ou henna. A ficha mostra a anotação em "Anotações técnicas". |
+| Agenda e Financeiro | ✅ A grade da semana mostra os atendimentos de exemplo; o Financeiro de dezembro mostra faturamento R$ 545,00, despesas R$ 184,50, lucro líquido R$ 351,82 e as transações. |
+| Remover | ✅ "Remover dados de exemplo (12 clientes)" → aviso "Exemplos removidos · 12 clientes e 17 atendimentos de exemplo saíram da conta." Clientes, atendimentos, transações e folgas voltaram a 0, confirmado depois do F5; a linha "Remover dados de exemplo" some. |
+
+Observação (baixa): as despesas de exemplo ainda são de unhas/cílios ("Fios para cílios 0.07", "Lixas, palitos e toucas", "Kit esmaltes em gel (12 cores)"; só "Aluguel da sala" é genérica). Sugestão: trocar por itens genéricos (ex.: "Produtos de higienização", "Descartáveis", "Material de escritório").
