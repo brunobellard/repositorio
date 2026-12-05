@@ -235,11 +235,20 @@ export function WeekGrid({
                             {formatTime(a.startsAt)}
                           </Text>
                         ) : null}
-                        {lines > 2 ? (
-                          <Text numberOfLines={lines - 2} className="text-[10px] leading-[13px] text-muted">
-                            {a.services.map((s) => s.name).join(' + ')}
-                          </Text>
-                        ) : null}
+                        {/* Um serviço por linha, cortado com "…": em coluna estreita, quebrar em várias
+                            linhas partia a palavra no meio ("Coloraç / ão") */}
+                        {lines > 2
+                          ? a.services.slice(0, lines - 2).map((s, i) => (
+                              <Text
+                                key={`${s.serviceId}-${i}`}
+                                numberOfLines={1}
+                                ellipsizeMode="tail"
+                                className="text-[10px] leading-[13px] text-muted">
+                                {i > 0 ? '+ ' : ''}
+                                {s.name}
+                              </Text>
+                            ))
+                          : null}
                       </View>
                     </Pressable>
                   );

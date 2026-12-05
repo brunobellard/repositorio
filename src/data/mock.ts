@@ -52,18 +52,18 @@ export const mockServices: Service[] = [
 ];
 
 export const mockClients: Client[] = [
-  { id: 'c1', name: 'Juliana Martins', whatsapp: '11991234567', email: 'juliana.martins@email.com', birthDate: '1992-03-18', technicalNotes: 'Prefere formato amendoado. Cutícula sensível — empurrar com cuidado.' },
-  { id: 'c2', name: 'Camila Rocha', whatsapp: '11998761234', email: 'camila.rocha@email.com', birthDate: '1988-07-02', technicalNotes: 'Henna nº 3 (castanho médio). Alergia a cola de cílios com cianoacrilato forte.' },
-  { id: 'c3', name: 'Fernanda Souza', whatsapp: '11987452310', birthDate: '1995-11-25', technicalNotes: 'Unhas quadradas, comprimento médio. Gosta de tons nude.' },
-  { id: 'c4', name: 'Beatriz Almeida', whatsapp: '11976543210', email: 'bia.almeida@email.com', birthDate: '2000-01-09', technicalNotes: 'Cílios: curvatura C, 11mm, efeito boneca.' },
-  { id: 'c5', name: 'Larissa Oliveira', whatsapp: '11965437788', birthDate: '1990-05-30', technicalNotes: 'Fibra: formato bailarina. Retorno a cada 21 dias.' },
+  { id: 'c1', name: 'Juliana Martins', whatsapp: '11991234567', email: 'juliana.martins@email.com', birthDate: '1992-03-18', technicalNotes: 'Prefere horários pela manhã. Pele sensível: avisar antes de usar produto novo.' },
+  { id: 'c2', name: 'Camila Rocha', whatsapp: '11998761234', email: 'camila.rocha@email.com', birthDate: '1988-07-02', technicalNotes: 'Alergia a produtos com fragrância forte.' },
+  { id: 'c3', name: 'Fernanda Souza', whatsapp: '11987452310', birthDate: '1995-11-25', technicalNotes: 'Gosta de tons nude e resultado natural.' },
+  { id: 'c4', name: 'Beatriz Almeida', whatsapp: '11976543210', email: 'bia.almeida@email.com', birthDate: '2000-01-09', technicalNotes: 'Sempre chega 10 minutos antes. Paga no Pix.' },
+  { id: 'c5', name: 'Larissa Oliveira', whatsapp: '11965437788', birthDate: '1990-05-30', technicalNotes: 'Retorno a cada 21 dias. Lembrar pelo WhatsApp dois dias antes.' },
   { id: 'c6', name: 'Patrícia Gomes', whatsapp: '11954326677', email: 'patricia.gomes@email.com', birthDate: '1979-09-14', technicalNotes: 'Pele sensível. Não usar ácido na limpeza.' },
-  { id: 'c7', name: 'Amanda Ribeiro', whatsapp: '11943215566', birthDate: '1998-12-03', technicalNotes: 'Henna nº 2 (castanho claro). Sobrancelha fina, preencher falhas.' },
+  { id: 'c7', name: 'Amanda Ribeiro', whatsapp: '11943215566', birthDate: '1998-12-03', technicalNotes: 'Indicada pela Camila. Prefere atendimento mais tranquilo.' },
   { id: 'c8', name: 'Gabriela Costa', whatsapp: '11932104455', email: 'gabi.costa@email.com', birthDate: '1993-04-21' },
-  { id: 'c9', name: 'Mariana Ferreira', whatsapp: '11921093344', birthDate: '1986-08-11', technicalNotes: 'Esmaltação em gel: cor favorita "Vermelho Paixão".' },
+  { id: 'c9', name: 'Mariana Ferreira', whatsapp: '11921093344', birthDate: '1986-08-11', technicalNotes: 'Cor favorita: "Vermelho Paixão".' },
   { id: 'c10', name: 'Renata Carvalho', whatsapp: '11910982233', email: 'renata.c@email.com', birthDate: '1997-02-27', technicalNotes: 'Alérgica a látex.' },
   { id: 'c11', name: 'Tatiane Lopes', whatsapp: '11909871122', birthDate: '1991-06-16' },
-  { id: 'c12', name: 'Vanessa Dias', whatsapp: '11998870011', email: 'vanessa.dias@email.com', birthDate: '1984-10-05', technicalNotes: 'Brow lamination a cada 6 semanas.' },
+  { id: 'c12', name: 'Vanessa Dias', whatsapp: '11998870011', email: 'vanessa.dias@email.com', birthDate: '1984-10-05', technicalNotes: 'Prefere sábados. Retorno a cada 6 semanas.' },
 ];
 
 // [dia relativo a hoje, hora 'HH:mm', cliente, serviços, status]
