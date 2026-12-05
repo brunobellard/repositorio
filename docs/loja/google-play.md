@@ -215,7 +215,8 @@ Como funciona no código:
 
 ### Passo a passo (nesta ordem)
 
-Enquanto a conta do Play Console não existe (esperando o D-U-N-S), dá para adiantar os passos **4, 8 e 9**.
+Enquanto a conta do Play Console não existe (esperando o D-U-N-S), dá para adiantar os passos **4, 8 e 9** —
+**feitos em 05/12/2026** (webhook de teste respondeu 200 e a `sk_` foi aceita pelo RevenueCat).
 Não faça ainda o passo 10: com a chave `goog_` no app e sem assinaturas no Google, o botão de assinar mostraria
 "ainda não está disponível na Play Store".
 
@@ -236,7 +237,7 @@ Não faça ainda o passo 10: com a chave `goog_` no app e sem assinaturas no Goo
    Ative os base plans. Não crie oferta de teste grátis no Google (o teste de 14 dias já é do próprio app).
    Em cada base plan, deixe "Período de carência" ligado (padrão), para quem tiver falha no cartão não perder
    o plano na hora.
-4. **Conta no RevenueCat** — criar o projeto "Bellaflow" e adicionar o app **Google Play** com o pacote
+4. ✅ **Conta no RevenueCat** (feito) — criar o projeto "Bellaflow" e adicionar o app **Google Play** com o pacote
    `com.datacoresolutions.bellaflow`.
 5. **Ligar o RevenueCat ao Google** — seguir o guia do RevenueCat "Google Play service credentials":
    criar uma conta de serviço no Google Cloud, dar acesso a ela no Play Console (Usuários e permissões:
@@ -247,14 +248,14 @@ Não faça ainda o passo 10: com a chave `goog_` no app e sem assinaturas no Goo
    Notificações do desenvolvedor em tempo real.
 7. **Produtos no RevenueCat** — Product catalog > Products > importar os 6 produtos do Google
    (`basico:mensal`, `basico:anual`, ...). Entitlements e Offerings são opcionais (o app compra pelo id).
-8. **Função no Supabase** — publicar e guardar os segredos (pelo terminal, logado no Supabase CLI):
+8. ✅ **Função no Supabase** (feito) — publicar e guardar os segredos (pelo terminal, logado no Supabase CLI):
    ```powershell
    npx.cmd supabase functions deploy billing-sync --no-verify-jwt
    npx.cmd supabase secrets set REVENUECAT_SECRET_KEY=sk_... REVENUECAT_WEBHOOK_SECRET=<texto aleatório longo>
    ```
    A `sk_` sai do RevenueCat (Project settings > API keys > Secret API keys, versão v1).
    **Nunca** coloque a `sk_` no app, no `.env.local` ou no repositório.
-9. **Webhook** — RevenueCat > Integrations > Webhooks: URL
+9. ✅ **Webhook** (feito) — RevenueCat > Integrations > Webhooks: URL
    `https://<projeto>.supabase.co/functions/v1/billing-sync` e, em Authorization header,
    `Bearer <o mesmo REVENUECAT_WEBHOOK_SECRET>`. Enviar o evento de teste: deve responder 200.
 10. **Chave pública no app** — RevenueCat > API keys > chave pública do app Google Play (`goog_...`):
