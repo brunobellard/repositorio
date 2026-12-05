@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, View } from 'react-native';
 
 import { KeyboardView } from '@/components/keyboard-view';
@@ -11,15 +11,35 @@ import { AppLogo } from '@/components/app-logo';
 
 type Phase = 'checking' | 'form' | 'done' | 'invalid';
 
-/** Lê os dados que o Supabase coloca no endereço do link do e-mail (#access_token=...&type=recovery). */
-function readRecoveryHash() {
+/**
+ * Lê o link do e-mail. O modelo atual manda ?token_hash=...&type=recovery (link no nosso domínio);
+ * links antigos passavam pelo Supabase e chegavam com #access_token=...&refresh_token=...
+ */
+function readRecoveryLink() {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   return {
-    accessToken: params.get('access_token'),
-    refreshToken: params.get('refresh_token'),
-
+    tokenHash: query.get('type') === 'recovery' ? query.get('token_hash') : null,
+    accessToken: hash.get('access_token'),
+    refreshToken: hash.get('refresh_token'),
   };
+}
+
+/** Abre a sessão de recuperação a partir do link. Devolve true se deu certo. */
+async function openRecoverySession(link: NonNullable<ReturnType<typeof readRecoveryLink>>) {
+  if (link.tokenHash) {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: link.tokenHash, type: 'recovery' });
+    return !error;
+  }
+  if (link.accessToken && link.refreshToken) {
+    const { error } = await supabase.auth.setSession({
+      access_token: link.accessToken,
+      refresh_token: link.refreshToken,
+    });
+    return !error;
+  }
+  return false;
 }
 
 /**
@@ -27,24 +47,25 @@ function readRecoveryHash() {
  * Pública: não depende de login no app.
  */
 export default function RedefinirSenha() {
-  const [hash] = useState(readRecoveryHash);
-  const hasTokens = !!hash?.accessToken && !!hash.refreshToken;
+  const [link] = useState(readRecoveryLink);
+  const hasTokens = !!link && (!!link.tokenHash || (!!link.accessToken && !!link.refreshToken));
   const [phase, setPhase] = useState<Phase>(hasTokens ? 'checking' : 'invalid');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
 
   useEffect(() => {
-    if (!hash?.accessToken || !hash.refreshToken) return;
-    supabase.auth
-      .setSession({ access_token: hash.accessToken, refresh_token: hash.refreshToken })
-      .then(({ error: e }) => {
-        setPhase(e ? 'invalid' : 'form');
-        // Tira os tokens da barra de endereço
-        if (typeof window !== 'undefined') window.history.replaceState(null, '', window.location.pathname);
-      });
-  }, [hash]);
+    // O link só vale uma vez: não pode ser usado de novo se o efeito rodar duas vezes
+    if (!link || !hasTokens || started.current) return;
+    started.current = true;
+    openRecoverySession(link).then((ok) => {
+      setPhase(ok ? 'form' : 'invalid');
+      // Tira os tokens da barra de endereço
+      if (typeof window !== 'undefined') window.history.replaceState(null, '', window.location.pathname);
+    });
+  }, [link, hasTokens]);
 
   const valid = password.length >= 6 && password === confirm && !busy;
 

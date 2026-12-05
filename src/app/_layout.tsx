@@ -26,7 +26,7 @@ SplashScreen.preventAutoHideAsync();
 TelemetryService.init();
 
 /** Rotas abertas a qualquer pessoa, com ou sem login */
-const PUBLIC_ROUTES = ['agendar', 'confirmar', 'termos', 'privacidade', 'excluir-conta', 'redefinir-senha', '+not-found', '_sitemap'];
+const PUBLIC_ROUTES = ['agendar', 'confirmar', 'termos', 'privacidade', 'excluir-conta', 'redefinir-senha', 'confirmar-email', '+not-found', '_sitemap'];
 
 const theme = {
   ...DefaultTheme,
@@ -214,6 +214,7 @@ function AppStack() {
       <Stack.Screen name="privacidade" options={{ headerShown: false, title: 'Política de Privacidade' }} />
       <Stack.Screen name="excluir-conta" options={{ headerShown: false, title: 'Excluir sua conta' }} />
       <Stack.Screen name="redefinir-senha" options={{ headerShown: false, title: 'Redefinir senha' }} />
+      <Stack.Screen name="confirmar-email" options={{ headerShown: false, title: 'Confirmar e-mail' }} />
       <Stack.Screen name="+not-found" options={{ headerShown: false, title: 'Página não encontrada' }} />
       <Stack.Screen name="_sitemap" options={{ headerShown: false, title: 'Página não encontrada' }} />
     </Stack>
