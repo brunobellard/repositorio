@@ -628,7 +628,9 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 2. Opcional: no modelo, usar um link do próprio site (`{{ .SiteURL }}/redefinir-senha?token_hash={{ .TokenHash }}&type=recovery`, com o app chamando `verifyOtp`) em vez do `{{ .ConfirmationURL }}` do supabase.co.
 3. Conferir no Outlook ("Exibir código-fonte da mensagem" › `Authentication-Results`) se SPF, DKIM e DMARC dão `pass`, e marcar "Não é lixo eletrônico" nas primeiras mensagens.
 
-**Status:** aberto.
+**Correção (04/12/2026):** DMARC publicado no registro.br em `_dmarc.bellaflow.dev.br` (`v=DMARC1; p=none; rua=…`), que vale também para o subdomínio de envio `avisos.bellaflow.dev.br`. Conferido nos servidores do domínio (e/f.sec.dns.br, serial 2026339000) e nos resolvedores públicos 8.8.8.8 e 1.1.1.1.
+**Reteste (04/12/2026, pelo usuário):** novo pedido de "Esqueci minha senha" chegou na **caixa de entrada** do Outlook. Ressalvas: os cabeçalhos (`Authentication-Results`) não foram conferidos, e o Outlook pode ter considerado o "Não é lixo eletrônico" marcado antes; vale repetir com um Gmail e, depois de alguns dias sem falhas nos relatórios, subir o DMARC para `p=quarantine`.
+**Status:** fechado.
 
 ---
 
