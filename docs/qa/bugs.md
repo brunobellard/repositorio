@@ -954,3 +954,15 @@ Web de produção (`entry-7fbec70a…`), largura de 360 px. Corrige a observaç�
 | 2 | `/confirmar-email?token_hash=x&type=email` e `/confirmar-email` sem parâmetros | ✅ Mesma tela e mesmo botão; tocar leva a `/login`. Sem parâmetros, nenhuma chamada ao servidor. |
 | 3 | Largura de celular | ✅ Nas três, o botão tem a largura do conteúdo (312 px, alinhado ao texto, de x=24 a 336 em 360), sem corte e sem rolagem horizontal. |
 | 4 | Console | ✅ Só os 403 esperados do `auth/v1/verify` com código falso. |
+
+## Regressão: exportação no plano Intermediário (commit baa9f18) · 04/12/2026
+
+Web de produção (`__common-4b99585c…`), conta de teste no Intermediário (`planTier=pro`, assinatura ativa). `FEATURES.export` passou de Empresarial para Intermediário.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Ajustes › Assinatura | ✅ O card Intermediário lista "Clientes e financeiro em planilha e PDF" (com "Seu plano atual"); o Empresarial não lista mais "Relatórios em PDF e planilha" e segue com o selo e o botão "Em breve". |
+| 2a | Clientes › Exportar | ✅ Abre "Exportar base de clientes" (Todas / Apenas inativas, 17 clientes), sem aviso de plano. "Exportar planilha (Excel)" gera `clientes-2026-12-04.xlsx` e "Exportar em CSV" gera `clientes-2026-12-04.csv` (downloads interceptados, arquivos não salvos). |
+| 2b | Financeiro › Exportar | ✅ Abre "Exportar financeiro" com períodos (Mês atual, Mês anterior, Últimos 90 dias, Personalizado), sem aviso de plano. Em "Mês anterior" (novembro, 28 movimentações): o PDF abre a janela de impressão com o título "relatorio-financeiro-novembro-de-2026", "QA Estúdio" e o rodapé "Gerado pelo Bellaflow em 04/12/2026" (fecha o ⚠️ do rodapé no teste do nome Bellaflow); Excel gera `financeiro-novembro-de-2026.xlsx` e CSV gera `financeiro-novembro-de-2026.csv`. |
+| 3 | Conta Free ou Básico ("Disponível no plano Intermediário") | ⏳ Não testado: a conta de teste é Intermediário e trocar o plano exige SQL do usuário. A regra está em `src/constants/plans.ts` (`minPlan: 'pro'`). |
+| 4 | Console | ✅ Sem erros do app. Os únicos registros foram 403 antigos (testes de link inválido) e um bloqueio de CSP `connect-src blob:` causado pela minha própria interceptação (um `fetch` do arquivo gerado), não pelo app. |
