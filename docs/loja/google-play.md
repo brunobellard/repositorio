@@ -74,7 +74,7 @@ Comece grátis. Seus dados são seus: você pode excluir sua conta quando quiser
 |---|---|---|
 | Ícone | 512×512 PNG, até 1 MB | pronto: [imagens/icone-512.png](imagens/icone-512.png) |
 | Imagem de destaque | 1024×500 PNG/JPG | pronta: [imagens/destaque-1024x500.png](imagens/destaque-1024x500.png) (fonte editável em `imagens/destaque.html`) |
-| Capturas do celular | mín. 2, ideal 4–8, proporção 9:16, lado entre 320 e 3840 px | **a capturar** numa conta com dados de exemplo |
+| Capturas do celular | mín. 2, ideal 4–8, proporção 9:16, lado entre 320 e 3840 px | prontas (1080×1920): [imagens/capturas](imagens/capturas), na ordem dos nomes |
 
 Telas sugeridas para as capturas, nesta ordem:
 1. Agenda do dia com atendimentos
