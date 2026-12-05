@@ -236,18 +236,29 @@ export function WeekGrid({
                           </Text>
                         ) : null}
                         {/* Um serviço por linha, cortado com "…": em coluna estreita, quebrar em várias
-                            linhas partia a palavra no meio ("Coloraç / ão") */}
+                            linhas partia a palavra no meio ("Coloraç / ão"). Se não couberem todos,
+                            a última linha leva "+N" com quantos ficaram de fora. */}
                         {lines > 2
-                          ? a.services.slice(0, lines - 2).map((s, i) => (
-                              <Text
-                                key={`${s.serviceId}-${i}`}
-                                numberOfLines={1}
-                                ellipsizeMode="tail"
-                                className="text-[10px] leading-[13px] text-muted">
-                                {i > 0 ? '+ ' : ''}
-                                {s.name}
-                              </Text>
-                            ))
+                          ? a.services.slice(0, lines - 2).map((s, i, shown) => {
+                              const hidden = i === shown.length - 1 ? a.services.length - shown.length : 0;
+                              return (
+                                <View key={`${s.serviceId}-${i}`} className="flex-row">
+                                  <Text
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    style={{ flexShrink: 1, minWidth: 0 }}
+                                    className="text-[10px] leading-[13px] text-muted">
+                                    {i > 0 ? '+ ' : ''}
+                                    {s.name}
+                                  </Text>
+                                  {hidden > 0 ? (
+                                    <Text numberOfLines={1} style={{ flexShrink: 0 }} className="ml-0.5 text-[10px] font-semibold leading-[13px] text-muted">
+                                      +{hidden}
+                                    </Text>
+                                  ) : null}
+                                </View>
+                              );
+                            })
                           : null}
                       </View>
                     </Pressable>
