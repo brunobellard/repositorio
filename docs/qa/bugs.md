@@ -1026,3 +1026,19 @@ Web de produção (`__common-4b7f56f0…`). Atende à observação baixa das des
 | Textos novos no código publicado | ✅ "Reposição de produtos", "Toalhas, luvas e descartáveis", "Materiais de trabalho" e "Aluguel da sala" estão no `__common`. |
 | Textos antigos | ✅ "Fios para cílios", "Lixas, palitos e toucas" e "Kit esmaltes em gel" não aparecem mais. |
 | Na tela (carregar exemplos → Financeiro → remover) | Não necessário agora (decisão do usuário): basta a conferência no código publicado. O fluxo de carregar e remover já passou no teste com conta nova de 05/12. |
+
+## Reteste: "+N" para serviços que não cabem na grade da semana (commit 0e1e7c3) · 05/12/2026
+
+Web de produção (`entry-09dabb96…`), conta de teste. Atende à observação baixa do teste de 65d8581. Criei 3 serviços temporários ("QA Hidratação capilar" 15 min, "QA Escova modelada" 15 min, "QA Coloração de raiz" 30 min) e 3 agendamentos da cliente fictícia "QA Telefone Colado": 1 h com 3 serviços (07/12 10:00), 45 min com 2 (07/12 14:00) e 2h15 com Pedicure + QA Manicure + Hidratação (09/12 13:00).
+
+| # | Caso | Resultado |
+|---|---|---|
+| 1 | 1 h com 3 serviços, 360 px (bloco de 44 px) | ✅ Última linha "Q… +2": o nome encolhe com "…" e o "+2" fica inteiro, em negrito; contagem certa (2 de fora). |
+| 2 | O mesmo no desktop (bloco de 175 px) | ✅ "QA Hidratação capilar" inteiro seguido de "+2" em negrito. |
+| 3 | 2h15 com 3 serviços | ✅ Os 3 aparecem ("Pedicure", "+ QA Manicure", "+ QA Hidratação capilar"), cortados com "…" a 360 px e inteiros no desktop, sem "+N". |
+| 4 | 45 min com 2 serviços | ✅ Como previsto para blocos curtos: só nome e hora, sem linha de serviço. |
+| 5 | Rótulo de acessibilidade | ✅ Traz todos os serviços (ex.: "QA Telefone Colado, 10:00, QA Hidratação capilar + QA Escova modelada + QA Coloração de raiz, Pendente"). |
+
+Limpeza: os 3 agendamentos cancelados e os 3 serviços temporários excluídos (ficam só como histórico); contagem de volta a "5 serviços ativos · 3 desativado(s)".
+
+Observação (baixa): no bloco curto (até ~45 min) a grade não indica quantos serviços há; só o leitor de tela e o toque no bloco mostram. Aceitável pelo tamanho; fica registrado.
