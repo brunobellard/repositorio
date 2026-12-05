@@ -96,6 +96,7 @@ export const PLANS: Record<PlanTier, Plan> = {
       'Notificações de novos agendamentos',
       'Pacotes pré-pagos',
       'Retorno de clientes e aniversariantes',
+      'Clientes e financeiro em planilha e PDF',
       ...(EMAIL_SENDING_ENABLED ? ['E-mails automáticos'] : []),
     ],
   },
@@ -108,7 +109,6 @@ export const PLANS: Record<PlanTier, Plan> = {
     limits: { clients: null, appointmentsPerMonth: null, activeServices: null },
     benefits: [
       'Tudo do Intermediário',
-      'Relatórios em PDF e planilha',
       'Várias agendas / profissionais (em breve)',
       'Suporte prioritário',
     ],
@@ -190,7 +190,7 @@ export const FEATURES: Record<PlanFeature, { minPlan: PlanTier; title: string; d
     description: 'Envie confirmações e comprovantes por e-mail.',
   },
   export: {
-    minPlan: 'enterprise',
+    minPlan: 'pro',
     title: 'Relatórios em PDF e planilha',
     description: 'Exporte o financeiro e a base de clientes para o contador ou para backup.',
   },

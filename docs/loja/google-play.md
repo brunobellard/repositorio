@@ -56,6 +56,7 @@ PACOTES E FINANCEIRO
 • O app controla as sessões usadas e as que faltam agendar
 • Receitas, despesas e taxas da maquininha descontadas automaticamente
 • Recibo para enviar pelo WhatsApp
+• Exporte clientes e financeiro em planilha ou PDF
 
 FEITO PARA O CELULAR
 • Funciona sem internet: a agenda abre mesmo no modo avião
@@ -71,8 +72,8 @@ Comece grátis. Seus dados são seus: você pode excluir sua conta quando quiser
 
 | Item | Tamanho | Situação |
 |---|---|---|
-| Ícone | 512×512 PNG, até 1 MB | gerar a partir de `assets/images/icon.png` |
-| Imagem de destaque | 1024×500 PNG/JPG | **a criar** (logo + frase "Agenda, clientes e financeiro do seu estúdio") |
+| Ícone | 512×512 PNG, até 1 MB | pronto: [imagens/icone-512.png](imagens/icone-512.png) |
+| Imagem de destaque | 1024×500 PNG/JPG | pronta: [imagens/destaque-1024x500.png](imagens/destaque-1024x500.png) (fonte editável em `imagens/destaque.html`) |
 | Capturas do celular | mín. 2, ideal 4–8, proporção 9:16, lado entre 320 e 3840 px | **a capturar** numa conta com dados de exemplo |
 
 Telas sugeridas para as capturas, nesta ordem:
@@ -213,6 +214,10 @@ Como funciona no código:
 - Sem a variável `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, o botão continua "em breve".
 
 ### Passo a passo (nesta ordem)
+
+Enquanto a conta do Play Console não existe (esperando o D-U-N-S), dá para adiantar os passos **4, 8 e 9**.
+Não faça ainda o passo 10: com a chave `goog_` no app e sem assinaturas no Google, o botão de assinar mostraria
+"ainda não está disponível na Play Store".
 
 1. **Perfil de pagamentos** — Play Console > Configuração > Perfil de pagamentos: dados da DataCore
    Solutions (CNPJ) e conta bancária.
