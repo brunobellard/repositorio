@@ -930,3 +930,16 @@ Sem deploy, só configuração no Supabase (envio pelo Resend, modelos de `docs/
 | 4 | SPF/DKIM nos cabeçalhos | ⏳ Não conferido na mensagem. No DNS público: SPF do Resend em `send.avisos.bellaflow.dev.br` e chave DKIM `resend._domainkey.avisos.bellaflow.dev.br` publicados; **DMARC ausente** (ver BUG-027). |
 
 Observação (baixa): o rodapé do modelo diz "Bellaflow · Agenda de Beleza"; conferir se é o slogan desejado (lembra o nome antigo "Agenda Beleza").
+
+## Regressão: links do e-mail de login no próprio domínio (commit 18c1d11) · 04/12/2026
+
+Web de produção (`entry-181aaccf…`). Os modelos "Reset password" e "Confirm sign up" do Supabase passaram a apontar para `{{ .SiteURL }}/redefinir-senha?token_hash=…&type=recovery` e `{{ .SiteURL }}/confirmar-email?token_hash=…&type=email` (o usuário colou e salvou os modelos antes do teste).
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Links inválidos | ✅ `/redefinir-senha?token_hash=x&type=recovery` e `/confirmar-email?token_hash=x&type=email` chamam `auth/v1/verify` (403) e mostram "Link inválido ou expirado"; o `token_hash` some da barra de endereço. `/confirmar-email` sem parâmetros mostra o mesmo, sem chamar o servidor. |
+| 2 | E-mail de redefinição (feito pelo usuário numa conta Gmail) | ✅ O link em texto começa com `https://bellaflow.expo.app/redefinir-senha?token_hash=…&type=recovery` (nada de supabase.co); o botão abre "Crie uma nova senha"; abrindo o mesmo link de novo aparece "Link inválido ou expirado". |
+| 3 | Gmail: pasta e cabeçalhos | ✅ Chegou na caixa de entrada. "Mostrar original": SPF PASS, DKIM PASS (domínio `avisos.bellaflow.dev.br`) e DMARC PASS. |
+| 4 | Confirmar cadastro | ⏳ Não testado: exige criar conta nova em produção com um e-mail novo (fica para quando houver um e-mail de teste e a confirmação estiver ligada no Supabase). |
+
+Observação (baixa): nas telas "Link inválido ou expirado" de `/redefinir-senha` e `/confirmar-email` não há botão; o texto manda pedir outro link no app ou entrar, mas a pessoa precisa digitar o endereço do login. Sugestão: botão "Ir para o login" (`/login`).
