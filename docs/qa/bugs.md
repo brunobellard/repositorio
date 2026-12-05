@@ -989,7 +989,7 @@ Web de produção (`bellaflow.expo.app`, versão 65d8581). Com autorização do 
 
 ### 1) E-mail de confirmação de cadastro
 
-⏳ Não testável hoje: o cadastro (`auth/v1/signup` 200) já devolveu a sessão e o app abriu logado, sem enviar e-mail. Ou seja, a **confirmação de e-mail está desligada** no Supabase (Authentication › Sign In / Providers › Email › "Confirm email"). O modelo "Confirm sign up" e a página `/confirmar-email` (link inválido com "Ir para o login") já foram conferidos antes; o fluxo completo só pode ser testado se a opção for ligada. Uma primeira tentativa de cadastro voltou 422 antes da que deu certo (motivo não visto; costuma ser senha curta ou e-mail já cadastrado).
+⏸️ **Adiado: confirmação desligada por decisão do usuário** (05/12/2026). O cadastro (`auth/v1/signup` 200) já devolveu a sessão e o app abriu logado, sem enviar e-mail. Ou seja, a **confirmação de e-mail está desligada** no Supabase (Authentication › Sign In / Providers › Email › "Confirm email"). O modelo "Confirm sign up" e a página `/confirmar-email` (link inválido com "Ir para o login") já foram conferidos antes; o fluxo completo só pode ser testado se a opção for ligada. Uma primeira tentativa de cadastro voltou 422 antes da que deu certo (motivo não visto; costuma ser senha curta ou e-mail já cadastrado).
 
 ### 2) Avisos de upgrade
 
@@ -1016,3 +1016,13 @@ Web de produção (`bellaflow.expo.app`, versão 65d8581). Com autorização do 
 | Remover | ✅ "Remover dados de exemplo (12 clientes)" → aviso "Exemplos removidos · 12 clientes e 17 atendimentos de exemplo saíram da conta." Clientes, atendimentos, transações e folgas voltaram a 0, confirmado depois do F5; a linha "Remover dados de exemplo" some. |
 
 Observação (baixa): as despesas de exemplo ainda são de unhas/cílios ("Fios para cílios 0.07", "Lixas, palitos e toucas", "Kit esmaltes em gel (12 cores)"; só "Aluguel da sala" é genérica). Sugestão: trocar por itens genéricos (ex.: "Produtos de higienização", "Descartáveis", "Material de escritório").
+
+## Reteste: despesas de exemplo genéricas (commit 381fe5b) · 05/12/2026
+
+Web de produção (`__common-4b7f56f0…`). Atende à observação baixa das despesas de exemplo no teste com conta nova.
+
+| Item | Resultado |
+|---|---|
+| Textos novos no código publicado | ✅ "Reposição de produtos", "Toalhas, luvas e descartáveis", "Materiais de trabalho" e "Aluguel da sala" estão no `__common`. |
+| Textos antigos | ✅ "Fios para cílios", "Lixas, palitos e toucas" e "Kit esmaltes em gel" não aparecem mais. |
+| Na tela (carregar exemplos → Financeiro → remover) | Não necessário agora (decisão do usuário): basta a conferência no código publicado. O fluxo de carregar e remover já passou no teste com conta nova de 05/12. |
