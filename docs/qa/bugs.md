@@ -966,3 +966,19 @@ Web de produção (`__common-4b99585c…`), conta de teste no Intermediário (`p
 | 2b | Financeiro › Exportar | ✅ Abre "Exportar financeiro" com períodos (Mês atual, Mês anterior, Últimos 90 dias, Personalizado), sem aviso de plano. Em "Mês anterior" (novembro, 28 movimentações): o PDF abre a janela de impressão com o título "relatorio-financeiro-novembro-de-2026", "QA Estúdio" e o rodapé "Gerado pelo Bellaflow em 04/12/2026" (fecha o ⚠️ do rodapé no teste do nome Bellaflow); Excel gera `financeiro-novembro-de-2026.xlsx` e CSV gera `financeiro-novembro-de-2026.csv`. |
 | 3 | Conta Free ou Básico ("Disponível no plano Intermediário") | ⏳ Não testado: a conta de teste é Intermediário e trocar o plano exige SQL do usuário. A regra está em `src/constants/plans.ts` (`minPlan: 'pro'`). |
 | 4 | Console | ✅ Sem erros do app. Os únicos registros foram 403 antigos (testes de link inválido) e um bloqueio de CSP `connect-src blob:` causado pela minha própria interceptação (um `fetch` do arquivo gerado), não pelo app. |
+
+## Regressão: serviços na grade da semana e anotações de exemplo (commit 65d8581) · 05/12/2026
+
+Web de produção (`__common-09553c02…`), conta de teste. Para os nomes longos criei o serviço temporário "QA Coloração com hidratação profunda" (30 min) e 3 agendamentos da cliente fictícia "QA Telefone Colado": só ele (07/12 09:00), ele + Pedicure (07/12 10:00) e Pedicure + QA Manicure + ele (09/12 09:00).
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Grade a 360 px | ✅ Cada serviço numa linha (`nowrap`, `text-overflow: ellipsis`), cortado com "…" ("QA C…", "+ Pe…", "Pedic…", "+ QA…"); o segundo e o terceiro começam com "+ ". Nenhuma palavra partida em duas linhas. |
+| 2 | Grade no desktop (1280 px, blocos de 175 px) | ✅ "QA Coloração com hidratação profunda" termina em "…"; "+ Pedicure" e "+ QA Manicure" aparecem inteiros. |
+| 3 | Bloco curto (30 min) | ✅ Mostra só o primeiro nome da cliente, sem hora nem serviço, e não invade o bloco seguinte. |
+| 4 | Anotações dos dados de exemplo | ✅ No código publicado (`mock.ts` dentro do `__common`), as 10 anotações são as novas e genéricas ("Prefere horários pela manhã. Pele sensível…", "Alergia a produtos com fragrância forte.", "Sempre chega 10 minutos antes. Paga no Pix." etc.); nenhuma cita unha, cílios, henna ou fibra ("Brow lamination" continua só como nome de serviço de exemplo). |
+| 5 | Carregar e remover os exemplos numa conta | ⏳ Não testado na tela: a conta de teste já tem as clientes de exemplo de antes (carregadas sem a marca `is_example`), então "Carregar dados de exemplo" para com "Exemplos já carregados" (regra de não duplicar); testar exige uma conta nova. Observação: as clientes de exemplo antigas dessa conta continuam com as anotações antigas (ex.: "Henna nº 2…"), porque o texto novo só vale para exemplos carregados daqui para frente. |
+
+Limpeza: os 3 agendamentos de teste cancelados e o serviço temporário excluído (fica só como histórico); contagem de volta a "5 serviços ativos · 3 desativado(s)".
+
+Observação (baixa): na grade, se o atendimento tem mais serviços do que cabem no bloco, os que sobram somem sem aviso (pelo código: um bloco de 1 h com 3 serviços mostra nome, hora e só o 1º serviço; não montei esse caso na tela). Sugestão: na última linha que couber, "+ N serviços".
