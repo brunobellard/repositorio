@@ -610,6 +610,28 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-027 · Média · E-mail de redefinição de senha cai no lixo eletrônico (Outlook)
+**Onde:** e-mails de autenticação do Supabase enviados pelo Resend (remetente `nao-responda@avisos.bellaflow.dev.br`), modelos em `docs/supabase/emails/`
+**Passos:**
+1. Em https://bellaflow.expo.app/login, "Esqueci minha senha" com o e-mail da conta de teste (conta Outlook).
+2. Abrir a caixa de entrada.
+
+**Esperado:** o e-mail "Bellaflow: crie uma nova senha" chega na caixa de entrada.
+**Obtido:** chegou na pasta **Lixo Eletrônico** ("Esta mensagem foi identificada como lixo eletrônico"). O conteúdo está certo (ver seção do teste de 04/12).
+**Causas prováveis (DNS público consultado em 04/12/2026):**
+- **Sem DMARC:** não há registro TXT em `_dmarc.bellaflow.dev.br` nem em `_dmarc.avisos.bellaflow.dev.br`. Outlook e Gmail pesam bastante a falta de DMARC.
+- SPF existe no subdomínio de retorno (`send.avisos.bellaflow.dev.br` → `v=spf1 … ~all`, do Resend) e a chave DKIM `resend._domainkey.avisos.bellaflow.dev.br` está publicada; o resultado de SPF/DKIM no cabeçalho da mensagem ainda não foi conferido.
+- O link do botão aponta para `…supabase.co/auth/v1/verify?…`, domínio diferente do remetente, e o domínio é novo (sem reputação de envio).
+
+**Correção sugerida:**
+1. Publicar DMARC no registro.br, começando brando: `_dmarc.bellaflow.dev.br` TXT `v=DMARC1; p=none; rua=mailto:<um e-mail que receba os relatórios>` (depois de alguns dias sem falhas, passar para `p=quarantine`).
+2. Opcional: no modelo, usar um link do próprio site (`{{ .SiteURL }}/redefinir-senha?token_hash={{ .TokenHash }}&type=recovery`, com o app chamando `verifyOtp`) em vez do `{{ .ConfirmationURL }}` do supabase.co.
+3. Conferir no Outlook ("Exibir código-fonte da mensagem" › `Authentication-Results`) se SPF, DKIM e DMARC dão `pass`, e marcar "Não é lixo eletrônico" nas primeiras mensagens.
+
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -893,3 +915,16 @@ Web de produção no novo endereço `https://bellaflow.expo.app` (build `__commo
 Limpeza: o atendimento de teste criado para o item 2 (11/12 10:00, cliente fictícia "QA Telefone Colado") foi cancelado.
 
 Observação (baixa): o e-mail de redefinição ainda é o modelo padrão do Supabase, em inglês ("Reset your password", remetente "Supabase Auth", rodapé "powered by Supabase"). Sugestão: personalizar em Supabase › Authentication › Email Templates (texto em português com o nome Bellaflow) e, para trocar o remetente, configurar um SMTP próprio.
+
+## Teste: e-mail de redefinição de senha com SMTP próprio (Resend) · 04/12/2026
+
+Sem deploy, só configuração no Supabase (envio pelo Resend, modelos de `docs/supabase/emails/`). Feito pelo usuário na conta de teste (conta Outlook), com prints.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | "Esqueci minha senha" em bellaflow.expo.app/login | ✅ Pedido feito sem erro. |
+| 2 | E-mail recebido | ✅ Remetente "Bellaflow" `<nao-responda@avisos.bellaflow.dev.br>` (não mais "Supabase Auth"); assunto "Bellaflow: crie uma nova senha"; texto em português ("Crie uma nova senha", "Recebemos um pedido…", botão "Criar nova senha", aviso de uso único e link de reserva). ⚠️ Chegou no **Lixo Eletrônico** do Outlook: ver **BUG-027**. |
+| 3 | Botão "Criar nova senha" | ✅ Abre `https://bellaflow.expo.app/redefinir-senha` com "Crie uma nova senha" (a senha não foi trocada). |
+| 4 | SPF/DKIM nos cabeçalhos | ⏳ Não conferido na mensagem. No DNS público: SPF do Resend em `send.avisos.bellaflow.dev.br` e chave DKIM `resend._domainkey.avisos.bellaflow.dev.br` publicados; **DMARC ausente** (ver BUG-027). |
+
+Observação (baixa): o rodapé do modelo diz "Bellaflow · Agenda de Beleza"; conferir se é o slogan desejado (lembra o nome antigo "Agenda Beleza").
