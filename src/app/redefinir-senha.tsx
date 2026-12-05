@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, View } from 'react-native';
 
@@ -102,6 +102,9 @@ export default function RedefinirSenha() {
             <Text className="mt-1 text-center text-[14px] leading-5 text-muted">
               O link de redefinição vale por pouco tempo e só pode ser usado uma vez. Peça um novo link no app, em Entrar → &quot;Esqueci minha senha&quot;.
             </Text>
+            <View className="mt-5 w-full">
+              <Button title="Ir para o login" variant="secondary" onPress={() => router.replace('/login')} />
+            </View>
           </View>
         ) : phase === 'done' ? (
           <View className="items-center">

@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Link, Stack } from 'expo-router';
+import { Link, router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, View } from 'react-native';
 
 import { AppLogo } from '@/components/app-logo';
+import { Button } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme/colors';
 
@@ -67,6 +68,9 @@ export default function ConfirmarEmail() {
             <Text className="mt-1 text-center text-[14px] leading-5 text-muted">
               O link de confirmação só pode ser usado uma vez. Se você já confirmou, é só entrar no app com seu e-mail e senha.
             </Text>
+            <View className="mt-5 w-full">
+              <Button title="Ir para o login" variant="secondary" onPress={() => router.replace('/login')} />
+            </View>
           </View>
         ) : (
           <View className="items-center">
