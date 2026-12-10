@@ -644,7 +644,9 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Obtido:** os três comprovantes mostram "Total pago R$ 50,00" (o de R$ 0 com "Forma de pagamento —"), enquanto o Financeiro tem R$ 40,00, R$ 60,00 e nada. O detalhe do atendimento também continua "Total R$ 50,00".
 **Causa:** o comprovante usa `amountDue(appt, packages)` (valor devido do atendimento); o valor recebido fica só na transação (`income.amount`, que o comprovante já busca para a forma de pagamento).
 **Correção sugerida:** no comprovante concluído, usar `income?.amount ?? due` em "Total pago" (e mostrar a diferença como "Desconto"/"Acréscimo" se quiser); com R$ 0, mostrar "Sem cobrança" em vez de "Total pago". No detalhe, mostrar "Recebido R$ X" quando for diferente do total.
-**Status:** aberto.
+**Correção (10/12/2026, commit f371b34):** o comprovante e o texto do WhatsApp usam o valor recebido; R$ 0 aparece como "Sem cobrança"; o detalhe mostra "Recebido" quando difere do total e a linha de desconto/acréscimo do valor combinado.
+**Reteste em produção (10/12/2026):** R$ 60, R$ 0, valor exato, valor combinado e sessão de pacote conferidos no detalhe, no comprovante e no texto do WhatsApp. Detalhes na seção do reteste de f371b34.
+**Status:** fechado.
 
 ---
 
@@ -1116,3 +1118,17 @@ Observações (baixa):
 - No detalhe do atendimento com valor ajustado aparece "QA Manicure R$ 50,00 · Total R$ 45,00", sem uma linha "Desconto − R$ 5,00" explicando a diferença.
 - Com "Valor recebido" R$ 0, ainda é preciso escolher uma forma de pagamento para concluir.
 - "Próximo livre" sugere dias passados ("Ontem às 09:00") quando a data escolhida é passada.
+
+## Reteste: BUG-028, valor recebido no comprovante e no detalhe (commit f371b34) · 10/12/2026
+
+Web de produção (`entry-ee82f587…`), conta de teste, cliente fictícia "QA Telefone Colado", "QA Manicure" (R$ 50,00).
+
+| # | Caso | Detalhe | Comprovante (tela) | Texto do WhatsApp |
+|---|---|---|---|---|
+| 1 | Concluído com R$ 60,00 no Pix (04/12 10:00) | ✅ "Total R$ 50,00 · Recebido R$ 60,00" | ✅ "Total pago R$ 60,00 · Forma de pagamento Pix" | ✅ "💳 *Total pago: R$ 60,00* (Pix)" |
+| 2 | Concluído com R$ 0 (04/12 11:00) | ✅ "Recebido · Sem cobrança" | ✅ "Total pago · Sem cobrança", sem linha de forma de pagamento | ✅ "💳 *Sem cobrança*" |
+| 3 | Valor combinado R$ 45,00 (11/12, não concluído) | ✅ "Desconto − R$ 5,00" antes de "Total R$ 45,00"; editado para R$ 55,00: "Acréscimo + R$ 5,00 · Total R$ 55,00" | ✅ "Total R$ 45,00" (não concluído: valor devido) | ✅ "💳 *Total: R$ 45,00*" |
+| 4a | Concluído com o valor exato (Pix, 04/12 14:00) | ✅ Sem linha "Recebido" | ✅ "Total pago R$ 50,00 · Pix" | ✅ "*Total pago: R$ 50,00* (Pix)" |
+| 4b | Sessão de pacote que cobre tudo (04/12 16:00) | ✅ "Crédito do pacote − R$ 50,00 · A receber R$ 0,00" e o cartão do pacote | ✅ "QA Manicure · pacote · Descontado do pacote · Pacote 4x QA Manicure · Restam 3 de 4 sessões", sem total | ✅ "🎟️ *Descontado do pacote* "Pacote 4x QA Manicure"" |
+
+Limpeza: conclusões desfeitas, os 5 agendamentos de teste cancelados e o pacote de teste excluído; nenhuma transação nova ficou no Financeiro.
