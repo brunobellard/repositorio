@@ -634,6 +634,20 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-028 · Média · Comprovante mostra o valor do atendimento, não o valor recebido
+**Onde:** `/agendamento/recibo` e o texto do comprovante no WhatsApp (`src/app/agendamento/recibo.tsx`); o detalhe do atendimento também
+**Passos:**
+1. Concluir um atendimento de R$ 50,00 com "Valor recebido" diferente (ex.: R$ 40,00, R$ 60,00 ou R$ 0).
+2. Abrir o comprovante.
+
+**Esperado:** "Total pago" com o valor que entrou no Financeiro (R$ 40,00 / R$ 60,00), e para R$ 0 algo coerente (sem "Total pago R$ 50,00").
+**Obtido:** os três comprovantes mostram "Total pago R$ 50,00" (o de R$ 0 com "Forma de pagamento —"), enquanto o Financeiro tem R$ 40,00, R$ 60,00 e nada. O detalhe do atendimento também continua "Total R$ 50,00".
+**Causa:** o comprovante usa `amountDue(appt, packages)` (valor devido do atendimento); o valor recebido fica só na transação (`income.amount`, que o comprovante já busca para a forma de pagamento).
+**Correção sugerida:** no comprovante concluído, usar `income?.amount ?? due` em "Total pago" (e mostrar a diferença como "Desconto"/"Acréscimo" se quiser); com R$ 0, mostrar "Sem cobrança" em vez de "Total pago". No detalhe, mostrar "Recebido R$ X" quando for diferente do total.
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1042,3 +1056,63 @@ Web de produção (`entry-09dabb96…`), conta de teste. Atende à observação 
 Limpeza: os 3 agendamentos cancelados e os 3 serviços temporários excluídos (ficam só como histórico); contagem de volta a "5 serviços ativos · 3 desativado(s)".
 
 Observação (baixa): no bloco curto (até ~45 min) a grade não indica quantos serviços há; só o leitor de tela e o toque no bloco mostram. Aceitável pelo tamanho; fica registrado.
+
+## Regressão: atendimento em dia passado, valor ajustável, pagamento do pacote e fila de confirmações (commit d2c685f) · 10/12/2026
+
+Web de produção (`entry-71086406…`), conta de teste, cliente fictícia "QA Telefone Colado", serviço "QA Manicure" (R$ 50,00, 1 h). Migração 20261215000000 rodada antes do deploy. Hoje = 10/12.
+
+### 1) Agendar no passado
+
+| Caso | Resultado |
+|---|---|
+| "Outra data" → 03/12 10:00 | ✅ Aparece "Atendimento já realizado · Esse horário já passou. Diga como foi pago: o atendimento fica concluído e R$ 50,00 entra no Financeiro em 03/12." com Pix/Crédito/Débito/Dinheiro e "Registrar depois". |
+| Sem escolher | ✅ A barra mostra "Falta: pagamento" e "Agendar" não salva (dica "Diga como o atendimento foi pago, ou 'Registrar depois'"). |
+| Pix | ✅ Aviso "Atendimento registrado", status Concluído, receita R$ 50,00 Pix em 03/12 às 10:00. |
+| "Registrar depois" (03/12 14:00) | ✅ "Agendamento salvo", fica Pendente e nada entra no Financeiro. |
+| Com pacote que cobre tudo (03/12 16:00) | ✅ O cartão vira "Ao salvar, o atendimento fica concluído e a sessão é descontada do pacote."; salva Concluído, pacote vai a 1 de 4 usadas, nenhuma receita nova. |
+| Dias com bloqueio | ✅ 08/12 (folga "Curso de atualização") e 06/12 (domingo fechado) aparecem no calendário, mas sem horários e com o aviso para liberar. |
+
+### 2 e 3) Valor ao agendar e ao editar
+
+| Caso | Resultado |
+|---|---|
+| Seção "Valor" (sem pacote) | ✅ "Mude se for cobrar diferente do preço dos serviços.", campo com R$ 50,00. |
+| R$ 45,00 / R$ 60,00 | ✅ "Preço dos serviços: R$ 50,00 · desconto de R$ 5,00." / "… acréscimo de R$ 10,00." com "Voltar ao preço normal" (volta a R$ 50,00); o total da barra acompanha. |
+| Salvo em 11/12 10:00 com R$ 45,00 | ✅ Detalhe "Total R$ 45,00"; agenda do dia "1 atendimento · R$ 45,00 previsto". |
+| Editar para R$ 55,00 | ✅ Sem perguntar escopo; depois do F5 o detalhe mostra "Total R$ 55,00" e a agenda "R$ 55,00 previsto". |
+
+### 4) Valor recebido ao concluir
+
+| Caso | Resultado |
+|---|---|
+| Atendimento passado (03/12 14:00), "Concluir e receber" | ✅ Campo "Valor recebido" com R$ 50,00 e o texto "Entra como receita no Financeiro em 03/12, dia do atendimento."; com R$ 60,00: "Acréscimo de R$ 10,00 sobre o valor do atendimento (R$ 50,00)." Receita R$ 60,00 Pix em 03/12. |
+| Atendimento de hoje (16:00, concluído antes da hora) | ✅ "Concluir antes do horário?"; texto "Entra como receita no Financeiro hoje."; com R$ 40,00 "Desconto de R$ 10,00…"; receita R$ 40,00 com a data de hoje. |
+| R$ 0 (hoje 17:00) | ✅ "Nada entra no Financeiro."; concluído sem receita. ⚠️ Mesmo com R$ 0 é preciso tocar numa forma de pagamento para concluir. |
+| Comprovante | ❌ Ver **BUG-028**: os três mostram "Total pago R$ 50,00". |
+
+### 5 e 6) Pacote: data do pagamento e edição
+
+| Caso | Resultado |
+|---|---|
+| Venda com "Data do pagamento" | ✅ Seção com Hoje / Ontem / Outra data; no calendário os dias futuros ficam desabilitados. Escolhendo 02/12: "Pacote vendido · R$ 200,00 foi lançado no Financeiro em 02/12." e a receita sai em 02/12. |
+| Edição (ficha › pacote) | ✅ Campos "Valor pago", "Forma de pagamento" e "Data do pagamento" ("Ao salvar, a receita do pacote no Financeiro é corrigida."). Mudando para R$ 180,00 / Dinheiro / Ontem: "Pacote atualizado"; depois do F5 o Financeiro tem uma única transação do pacote, R$ 180,00 Dinheiro em 09/12. |
+| Excluir o pacote | ✅ "Excluir pacote?" e a receita do pacote sai do Financeiro. |
+
+### 7) Fila de confirmações
+
+| Caso | Resultado |
+|---|---|
+| Faixa na Agenda | ✅ "1 cliente de amanhã para confirmar" (atendimento pendente de 11/12); some depois que a cliente fica Confirmada. |
+| /confirmacoes | ✅ Chips Hoje/Amanhã; "Sexta, 11/12: 1 atendimento. 0 de 1 confirmação enviada."; botão "Enviar" abre `wa.me` com a mensagem e o link `https://bellaflow.expo.app/confirmar/<código>` (interceptado, nada enviado); depois vira "Reenviar" e o contador "1 de 1". |
+| Cliente confirmada | ✅ Marca "Confirmado" e o texto "Todas já confirmaram." |
+| Hoje | ✅ "Nenhum atendimento para hoje." (os de hoje já estavam concluídos). |
+| Ajustes › Comunicação | ✅ "Confirmações e lembrete diário" abre /confirmacoes; na web a seção "Lembrete diário" só tem o texto explicativo. |
+| "Sem WhatsApp" e pedidos pelo link pendentes | ⏳ Não testados (não há cliente sem WhatsApp na conta e criar um pedido pelo link exigiria agendar como cliente). |
+
+Limpeza: as 4 conclusões desfeitas ("Desfazer a conclusão?", receitas saem), os 6 agendamentos de teste cancelados e o pacote excluído; nenhuma transação nova ficou no Financeiro.
+
+Observações (baixa):
+- Com "Registrar depois" marcado, o cartão "Atendimento já realizado" continua dizendo "Diga como foi pago: o atendimento fica concluído e R$ 50,00 entra no Financeiro".
+- No detalhe do atendimento com valor ajustado aparece "QA Manicure R$ 50,00 · Total R$ 45,00", sem uma linha "Desconto − R$ 5,00" explicando a diferença.
+- Com "Valor recebido" R$ 0, ainda é preciso escolher uma forma de pagamento para concluir.
+- "Próximo livre" sugere dias passados ("Ontem às 09:00") quando a data escolhida é passada.
