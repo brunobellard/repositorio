@@ -122,6 +122,7 @@ function buildAppointments(): Appointment[] {
       source: 'manual',
       locationType: 'fixed',
       travelFee: 0,
+      priceAdjustment: 0,
     };
   });
 }

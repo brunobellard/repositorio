@@ -40,10 +40,12 @@ import {
   startOfDay,
   WEEKDAYS_SHORT,
 } from '@/lib/dates';
-import { formatBRL, formatPhone, isValidPhone, maskPhone, normalize } from '@/lib/format';
+import { formatBRL, formatPhone, isValidPhone, maskBRL, maskPhone, normalize } from '@/lib/format';
 import { hoursForDay, isWithinOpenHours, overlapsBreak, timeOffOn, WEEKDAYS_LONG } from '@/lib/hours';
-import { colors } from '@/theme/colors';
-import type { LocationType } from '@/types';
+import { colors, paymentLabels } from '@/theme/colors';
+import type { LocationType, PaymentMethod } from '@/types';
+
+const METHODS: PaymentMethod[] = ['pix', 'credito', 'debito', 'dinheiro'];
 
 export default function NovoAgendamento() {
   const params = useLocalSearchParams<{ date?: string; clientId?: string; fora?: string; editId?: string }>();
@@ -108,6 +110,10 @@ export default function NovoAgendamento() {
   const [askScope, setAskScope] = useState(false);
   const [packageId, setPackageId] = useState<string | null>(editing?.clientPackageId ?? null);
   const [pickDate, setPickDate] = useState(false);
+  // Valor combinado: diferença para o preço dos serviços (mantida se os serviços mudarem)
+  const [adjustment, setAdjustment] = useState(editing?.priceAdjustment ?? 0);
+  // Atendimento já feito (horário que passou): como foi pago, ou 'later' = registrar depois
+  const [pastPay, setPastPay] = useState<PaymentMethod | 'later' | null>(null);
   // Atendimento a domicílio (modelos "A domicílio" e "Híbrido")
   const canHome = access.serviceMode !== 'fixed';
   const [locationType, setLocationType] = useState<LocationType>(
@@ -181,7 +187,9 @@ export default function NovoAgendamento() {
   const buffer = profile.travelBufferMinutes;
   // Reserva o deslocamento depois deste atendimento: ao criar a domicílio, ou ao editar um que já é a domicílio
   const needsTravel = editing ? editing.locationType === 'home_service' : home;
-  const total = selectedServices.reduce((t, s) => t + s.price, 0) + travelFee;
+  // Preço dos serviços + deslocamento (na edição, o deslocamento já gravado no agendamento)
+  const baseTotal = selectedServices.reduce((t, s) => t + s.price, 0) + (editing ? editing.travelFee : travelFee);
+  const total = Math.max(Math.round((baseTotal + adjustment) * 100) / 100, 0);
 
   const q = normalize(query);
   const qDigits = query.replace(/\D/g, '');
@@ -243,14 +251,14 @@ export default function NovoAgendamento() {
     gridMins.sort((a, b) => a - b);
     const list: { min: number; free: boolean; inBreak: boolean }[] = [];
     for (const m of gridMins) {
-      const past = isSameDay(d, now) && m < minutesOfDay(now) && m !== originalMin;
       // Indo à casa da cliente, o deslocamento depois também precisa estar livre
       const conflict = busy.some(([s, e]) => m < e && m + need + (needsTravel ? buffer : 0) > s);
       // O atendimento inteiro precisa caber entre a abertura e o fechamento.
       // A pausa (almoço) não trava: o horário fica livre e pede confirmação ao escolher.
       const fits = ignoreHours || isWithinOpenHours(dh, m, m + need);
       const inBreak = !ignoreHours && overlapsBreak(dh, m, m + need);
-      list.push({ min: m, free: !past && !conflict && fits, inBreak });
+      // Horários que já passaram também ficam livres: servem para registrar um atendimento já feito
+      list.push({ min: m, free: !conflict && fits, inBreak });
     }
     return list;
   }
@@ -283,10 +291,12 @@ export default function NovoAgendamento() {
   // Horário vindo do toque na agenda ainda é válido?
   const timeValid = time !== null && slots.some((s) => s.min === time && s.free);
 
-  // Faixa de datas: de hoje até pelo menos 3 semanas (ou até a data da sessão editada)
+  // Faixa de datas: de hoje até pelo menos 3 semanas (ou até a data da sessão editada).
+  // Dia que já passou (escolhido no calendário, para registrar um atendimento feito): a faixa começa nele
   const today = startOfDay(new Date());
-  const daysAhead = Math.max(21, Math.round((day.getTime() - today.getTime()) / 86_400_000) + 8);
-  const days = Array.from({ length: daysAhead }, (_, i) => addDays(today, i));
+  const stripStart = day < today ? day : today;
+  const daysAhead = Math.max(21, Math.round((day.getTime() - stripStart.getTime()) / 86_400_000) + 8);
+  const days = Array.from({ length: daysAhead }, (_, i) => addDays(stripStart, i));
 
   /** Escolhe um dia (calendário ou "próximo livre") e mostra-o na faixa de datas. */
   function goToDay(d: Date, min: number | null = null) {
@@ -294,7 +304,7 @@ export default function NovoAgendamento() {
     setDay(target);
     setTime(min);
     setPickDate(false);
-    const i = Math.round((target.getTime() - today.getTime()) / 86_400_000);
+    const i = target < today ? 0 : Math.round((target.getTime() - today.getTime()) / 86_400_000);
     const x = Math.max(0, (i - 2) * 64);
     // Se a faixa crescer, onContentSizeChange rola depois; se não, este rolar já basta
     dayStripTarget.current = x;
@@ -354,8 +364,18 @@ export default function NovoAgendamento() {
       ? availableCredits(chosenPackage, appointments) < sessionsNeeded
       : false;
   const packageChanged = !!editing && (chosenPackage?.id ?? null) !== (editing.clientPackageId ?? null);
+  const priceChanged = !!editing && Math.abs(adjustment - editing.priceAdjustment) > 0.004;
+  // O que o pacote escolhido já pagou (uma sessão de cada serviço dele) e o que falta receber
+  const packagePaid = chosenPackage
+    ? selectedServices.filter((s) => chosenPackage.serviceIds.includes(s.id)).reduce((t, s) => t + s.price, 0)
+    : 0;
+  const dueNow = Math.max(Math.round((total - packagePaid) * 100) / 100, 0);
+  // Criando num horário que já passou: é o registro de um atendimento feito
+  const isPast = !editing && !!firstStart && firstStart.getTime() < now.getTime() && occurrences.length <= 1;
+  const needsPastPay = isPast && dueNow > 0 && !pastPay;
 
-  const canSave = !!client && selectedServices.length > 0 && timeValid && !packageShort && addressOk && !saving;
+  const canSave =
+    !!client && selectedServices.length > 0 && timeValid && !packageShort && addressOk && !needsPastPay && !saving;
   // O que ainda falta, na ordem da tela (UX-03): o botão fica tocável e mostra/rola até a primeira pendência
   const missing: { key: string; label: string; hint: string }[] = [
     ...(!client ? [{ key: 'cliente', label: 'cliente', hint: 'Escolha ou cadastre a cliente.' }] : []),
@@ -363,6 +383,7 @@ export default function NovoAgendamento() {
     ...(!selectedServices.length ? [{ key: 'servicos', label: 'serviço', hint: 'Escolha pelo menos um serviço.' }] : []),
     ...(selectedServices.length && !timeValid ? [{ key: 'horario', label: 'horário', hint: 'Escolha um horário livre.' }] : []),
     ...(packageShort ? [{ key: 'servicos', label: 'sessões no pacote', hint: 'O pacote não tem sessões livres para todas as datas.' }] : []),
+    ...(needsPastPay ? [{ key: 'pagamento', label: 'pagamento', hint: 'Diga como o atendimento foi pago, ou "Registrar depois".' }] : []),
   ];
 
   function onPressSave() {
@@ -401,6 +422,11 @@ export default function NovoAgendamento() {
         occurrences: dates.map((d) => d.toISOString()),
         clientPackageId: chosenPackage?.id,
         recurrenceRule: dates.length > 1 && firstStart ? toRRule(firstStart, rule) : null,
+        ...(adjustment ? { priceAdjustment: adjustment } : {}),
+        // Atendimento já feito: conclui junto (a receita entra no dia do atendimento)
+        ...(isPast && dates.length === 1 && (dueNow === 0 || (pastPay && pastPay !== 'later'))
+          ? { completeWith: { method: dueNow > 0 ? (pastPay as PaymentMethod) : null } }
+          : {}),
         ...(home
           ? {
               locationType: 'home_service' as const,
@@ -433,7 +459,7 @@ export default function NovoAgendamento() {
       await updateClientAddress(client.id, address, neighborhood);
     }
     if (created > 1) notify('Série criada', `${created} agendamentos foram adicionados à agenda.`);
-    else if (online) notify('Agendamento salvo'); // offline, o próprio store já avisa que ficou no aparelho
+    else if (online) notify(isPast && pastPay !== 'later' ? 'Atendimento registrado' : 'Agendamento salvo'); // offline, o próprio store já avisa
     closeToDay(firstStart);
   }
 
@@ -483,7 +509,7 @@ export default function NovoAgendamento() {
       }
     }
     const notesChanged = notes.trim() !== (editing.notes ?? '');
-    const changed = !!shiftMs || servicesChanged || notesChanged;
+    const changed = !!shiftMs || servicesChanged || notesChanged || priceChanged;
     // Nada mudou: só fecha
     if (!changed && !packageChanged && !nextDates.length) {
       closeModal();
@@ -504,6 +530,7 @@ export default function NovoAgendamento() {
               shiftMs,
               serviceIds: servicesChanged ? serviceIds : undefined,
               notes: notesChanged ? notes.trim() : undefined,
+              totalPrice: priceChanged ? total : undefined,
             },
             scope,
           );
@@ -976,6 +1003,70 @@ export default function NovoAgendamento() {
           </View>
         ) : null}
 
+        {/* Valor combinado (sem pacote: o pacote já foi pago) */}
+        {selectedServices.length && !chosenPackage ? (
+          <>
+            <SectionLabel>Valor</SectionLabel>
+            <TextInput
+              accessibilityLabel="Valor do atendimento"
+              value={formatBRL(total)}
+              onChangeText={(t) => setAdjustment(Math.round((maskBRL(t).value - baseTotal) * 100) / 100)}
+              keyboardType="number-pad"
+              className={`rounded-2xl border bg-surface px-4 py-3 text-[17px] font-semibold text-ink ${
+                adjustment ? 'border-primary' : 'border-line'
+              }`}
+            />
+            {adjustment ? (
+              <View className="mt-1.5 flex-row flex-wrap items-center">
+                <Text className="text-[13px] text-muted">
+                  Preço dos serviços: {formatBRL(baseTotal)} · {adjustment > 0 ? 'acréscimo' : 'desconto'} de{' '}
+                  {formatBRL(Math.abs(adjustment))}.{' '}
+                </Text>
+                <Pressable accessibilityRole="button" onPress={() => setAdjustment(0)} hitSlop={8}>
+                  <Text className="text-[13px] font-semibold text-primary-dark underline">Voltar ao preço normal</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text className="mt-1.5 text-[13px] text-muted">Mude se for cobrar diferente do preço dos serviços.</Text>
+            )}
+          </>
+        ) : null}
+
+        {/* Atendimento já feito: registrar o pagamento junto */}
+        {isPast ? (
+          <View
+            onLayout={(e) => {
+              sectionY.current.pagamento = e.nativeEvent.layout.y;
+            }}
+            className="mt-4 rounded-card border border-line bg-surface p-4">
+            <View className="flex-row items-center">
+              <Ionicons name="time-outline" size={18} color={colors.primaryDark} />
+              <Text className="ml-2 flex-1 text-[14px] font-semibold text-ink">Atendimento já realizado</Text>
+            </View>
+            {dueNow > 0 ? (
+              <>
+                <Text className="mb-2 mt-1 text-[13px] leading-5 text-muted">
+                  Esse horário já passou. Diga como foi pago: o atendimento fica concluído e {formatBRL(dueNow)} entra no
+                  Financeiro em {formatDateShort(day)}.
+                </Text>
+                <View className="flex-row flex-wrap">
+                  {METHODS.map((m) => (
+                    <Chip key={m} label={paymentLabels[m]} selected={pastPay === m} onPress={() => setPastPay(m)} />
+                  ))}
+                  <Chip label="Registrar depois" selected={pastPay === 'later'} onPress={() => setPastPay('later')} />
+                </View>
+                {pastPay === 'later' ? (
+                  <Text className="text-[13px] text-muted">Fica em aberto na agenda; conclua quando receber.</Text>
+                ) : null}
+              </>
+            ) : (
+              <Text className="mt-1 text-[13px] leading-5 text-muted">
+                Esse horário já passou. Ao salvar, o atendimento fica concluído e a sessão é descontada do pacote.
+              </Text>
+            )}
+          </View>
+        ) : null}
+
         {/* 6. Observações */}
         <SectionLabel>Observações</SectionLabel>
         <TextInput
@@ -1029,6 +1120,7 @@ export default function NovoAgendamento() {
         <RangeCalendar
           start={day}
           end={null}
+          allowPast
           onChange={(s, e) => {
             const picked = e ?? s;
             if (picked) goToDay(picked);

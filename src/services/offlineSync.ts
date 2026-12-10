@@ -138,13 +138,15 @@ export type OutboxOp =
         ends_at: string;
         status: 'pendente';
         total_price: number;
+        /** Diferença do valor combinado (vazio em pedidos antigos da fila) */
+        price_adjustment?: number;
         notes: string | null;
         source: 'manual';
         client_package_id: string | null;
       };
       services: { service_id: string; name: string; price: number; duration_min: number; position: number }[];
     }
-  | { kind: 'completeAppointment'; appointmentId: string; method: PaymentMethod | null };
+  | { kind: 'completeAppointment'; appointmentId: string; method: PaymentMethod | null; amount?: number | null };
 
 export interface OutboxItem {
   id: string;

@@ -4,13 +4,17 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
+import { PaymentDatePicker, paymentDateToISO } from '@/components/payment-date';
 import { Button, Card, Chip, Field, SectionLabel } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { closeModal, confirmAction, notify } from '@/lib/confirm';
-import { addDays, formatDateShort, startOfDay } from '@/lib/dates';
-import { formatBRL, onlyDigits } from '@/lib/format';
-import { packageServicesLabel, scheduledSessions } from '@/lib/packages';
+import { addDays, formatDateShort, isSameDay, startOfDay } from '@/lib/dates';
+import { formatBRL, maskBRL, onlyDigits } from '@/lib/format';
+import { activeFees, feeFor, packageServicesLabel, scheduledSessions } from '@/lib/packages';
 import { colors, paymentLabels } from '@/theme/colors';
+import type { PaymentMethod } from '@/types';
+
+const METHODS: PaymentMethod[] = ['pix', 'credito', 'debito', 'dinheiro'];
 
 const VALIDITY = [
   { days: 60, label: '60 dias' },
@@ -21,16 +25,21 @@ const VALIDITY = [
 const toISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Corrige um pacote vendido (nome, sessões, validade) ou exclui um vendido por engano. */
+/** Corrige um pacote vendido (nome, sessões, validade e pagamento) ou exclui um vendido por engano. */
 export default function EditarPacote() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { packages, appointments, clients, services, updatePackage, deletePackage } = useStore();
+  const { packages, appointments, clients, services, profile, updatePackage, updatePackagePayment, deletePackage } =
+    useStore();
   const pkg = packages.find((p) => p.id === id);
 
   const [name, setName] = useState(pkg?.name ?? '');
   const [sessions, setSessions] = useState(String(pkg?.totalSessions ?? ''));
   const [expiresAt, setExpiresAt] = useState<string | undefined>(pkg?.expiresAt);
+  // Pagamento: valor, forma e dia (a receita no Financeiro acompanha)
+  const [paid, setPaid] = useState(pkg?.totalPaid ?? 0);
+  const [method, setMethod] = useState<PaymentMethod>(pkg?.paymentMethod ?? 'pix');
+  const [paidDay, setPaidDay] = useState(() => startOfDay(new Date(pkg?.paidAt ?? Date.now())));
   const [saving, setSaving] = useState(false);
 
   if (!pkg) {
@@ -53,11 +62,17 @@ export default function EditarPacote() {
   // Atendimentos (não cancelados) ligados ao pacote: com eles o pacote não pode sair
   const linked = appointments.filter((a) => a.clientPackageId === p.id && a.status !== 'cancelado');
   const sold = startOfDay(new Date(p.createdAt));
+  const paymentChanged =
+    paid !== p.totalPaid || method !== p.paymentMethod || !isSameDay(paidDay, new Date(p.paidAt));
+  const fee = feeFor(paid, method, activeFees(profile));
 
   async function save() {
     if (!canSave) return;
     setSaving(true);
-    const ok = await updatePackage(p.id, { name: name.trim(), totalSessions: total, expiresAt });
+    let ok = await updatePackage(p.id, { name: name.trim(), totalSessions: total, expiresAt });
+    if (ok && paymentChanged) {
+      ok = await updatePackagePayment(p.id, { totalPaid: paid, paymentMethod: method, paidAt: paymentDateToISO(paidDay) });
+    }
     if (!ok) {
       setSaving(false);
       return;
@@ -98,8 +113,7 @@ export default function EditarPacote() {
         <Card>
           <Text className="text-[15px] font-semibold text-ink">{client?.name ?? 'Cliente'}</Text>
           <Text className="mt-1 text-[13px] text-muted">
-            {servicesLabel} · {formatBRL(p.totalPaid)} no {paymentLabels[p.paymentMethod]} · vendido em{' '}
-            {formatDateShort(sold)}
+            {servicesLabel} · vendido em {formatDateShort(sold)}
           </Text>
           <Text className="mt-1 text-[13px] text-muted">
             {p.usedSessions} {p.usedSessions === 1 ? 'sessão usada' : 'sessões usadas'}
@@ -123,8 +137,35 @@ export default function EditarPacote() {
         />
         <Text className="mt-1.5 text-[13px] text-muted">
           {sessionsOk
-            ? 'O valor pago não muda.'
+            ? 'Mudar as sessões não muda o valor pago.'
             : `Mínimo de ${minSessions} (sessões já usadas e agendadas).`}
+        </Text>
+
+        <SectionLabel>Valor pago</SectionLabel>
+        <TextInput
+          accessibilityLabel="Valor pago"
+          value={formatBRL(paid)}
+          onChangeText={(t) => setPaid(maskBRL(t).value)}
+          keyboardType="number-pad"
+          className="rounded-2xl border border-line bg-surface px-4 py-3 text-[17px] font-semibold text-ink"
+        />
+
+        <SectionLabel>Forma de pagamento</SectionLabel>
+        <View className="flex-row flex-wrap">
+          {METHODS.map((m) => (
+            <Chip key={m} label={paymentLabels[m]} selected={method === m} onPress={() => setMethod(m)} />
+          ))}
+        </View>
+        {fee > 0 ? (
+          <Text className="text-[13px] text-muted">
+            Taxa da maquininha: {formatBRL(fee)} · você recebe {formatBRL(paid - fee)}
+          </Text>
+        ) : null}
+
+        <SectionLabel>Data do pagamento</SectionLabel>
+        <PaymentDatePicker value={paidDay} onChange={setPaidDay} />
+        <Text className="text-[13px] text-muted">
+          {paymentChanged ? 'Ao salvar, a receita do pacote no Financeiro é corrigida.' : 'A receita entra no Financeiro neste dia.'}
         </Text>
 
         <SectionLabel>Validade</SectionLabel>

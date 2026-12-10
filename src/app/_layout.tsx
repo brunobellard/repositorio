@@ -18,6 +18,8 @@ import { effectivePlan, planHas } from '@/hooks/usePlanAccess';
 import { StoreProvider, useStore } from '@/data/store';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { registerForPushAsync, useNotificationNavigation } from '@/services/notifications';
+import { useConfirmReminders } from '@/services/confirm-reminders';
+import { useReminderSettings } from '@/lib/confirmations';
 import { TelemetryService } from '@/services/telemetry';
 import { colors } from '@/theme/colors';
 
@@ -107,10 +109,13 @@ function MissingConfig() {
  * (se a profissional não desligou em Ajustes) e trata o toque na notificação.
  */
 function PushSetup({ active }: { active: boolean }) {
-  const { profile, updateProfile, refresh } = useStore();
+  const { profile, appointments, updateProfile, refresh } = useStore();
   const registeredFor = useRef<string | null>(null);
   // Agendamento online novo: recarrega os dados para ele aparecer na agenda
   useNotificationNavigation(active, refresh);
+  // Lembrete diário de confirmar os atendimentos do dia seguinte (aviso local, em todos os planos)
+  const reminder = useReminderSettings(active ? profile.id : undefined);
+  useConfirmReminders(appointments, active ? reminder : null);
 
   // Push é recurso do plano Intermediário em diante
   const hasPush = planHas(effectivePlan(profile), 'push');
@@ -194,6 +199,7 @@ function AppStack() {
         <Stack.Screen name="clientes/importar" options={{ title: 'Importar contatos' }} />
         <Stack.Screen name="financeiro/despesa" options={{ presentation: 'modal', title: 'Nova despesa' }} />
         <Stack.Screen name="ajustes/mensagens" options={{ title: 'Modelos de mensagem' }} />
+        <Stack.Screen name="confirmacoes" options={{ title: 'Confirmações' }} />
         <Stack.Screen name="ajustes/estudio" options={{ title: 'Dados do estúdio' }} />
         <Stack.Screen name="ajustes/servicos" options={{ title: 'Serviços e preços' }} />
         <Stack.Screen name="ajustes/servico" options={{ presentation: 'modal', title: 'Serviço' }} />

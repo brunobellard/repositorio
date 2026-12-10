@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { SeriesScopeSheet } from '@/components/sheet';
 import { Avatar, Button, Card, SectionLabel, StatusPill } from '@/components/ui';
@@ -23,8 +23,8 @@ import { showToast } from '@/components/toast';
 import { track } from '@/lib/analytics';
 import { confirmAction, notify } from '@/lib/confirm';
 import { amountDue, availableCredits, packageCovered } from '@/lib/packages';
-import { formatDateShort, formatDayTitle, formatDuration, formatTime, isSameDay } from '@/lib/dates';
-import { formatBRL, formatPhone } from '@/lib/format';
+import { formatDateShort, formatDayTitle, formatDuration, formatTime, isSameDay, startOfDay } from '@/lib/dates';
+import { formatBRL, formatPhone, maskBRL } from '@/lib/format';
 import { buildVars, composeEmailHtml, emailProvider, fillTemplate, sendWhatsApp } from '@/services/messaging';
 import { colors, paymentLabels, statusInfo } from '@/theme/colors';
 import type { AppointmentStatus, PaymentMethod } from '@/types';
@@ -52,6 +52,8 @@ export default function AgendamentoDetalhe() {
   } = useStore();
   const access = usePlanAccess();
   const [askPayment, setAskPayment] = useState(false);
+  // Valor recebido de fato (desconto, acréscimo, gorjeta); null = o valor devido
+  const [received, setReceived] = useState<number | null>(null);
   const [askCancelScope, setAskCancelScope] = useState(false);
   // Forma de pagamento sendo processada ('pacote' para sessão de pacote): trava toques repetidos
   const [completing, setCompleting] = useState<PaymentMethod | 'pacote' | null>(null);
@@ -100,7 +102,8 @@ export default function AgendamentoDetalhe() {
   async function finish(method?: PaymentMethod) {
     if (completing) return;
     setCompleting(method ?? 'pacote');
-    const ok = await completeAppointment(appt!.id, method);
+    // Sem mudança no valor, o banco usa o que faltava pagar (mesma regra de antes)
+    const ok = await completeAppointment(appt!.id, method, received !== null && received !== due ? received : undefined);
     setCompleting(null);
     if (!ok) return;
     track('appointment_completed', {
@@ -419,11 +422,23 @@ export default function AgendamentoDetalhe() {
 
       {askPayment && appt.status !== 'concluido' ? (
         <Card className="mt-3">
-          <Text className="text-[14px] font-semibold text-ink">Forma de pagamento</Text>
-          <Text className="mb-3 text-xs text-muted">
-            {formatBRL(due)} será lançado como receita no Financeiro
-            {pkg ? ' (o restante já foi pago no pacote)' : ''}.
+          <Text className="text-[14px] font-semibold text-ink">Valor recebido</Text>
+          <TextInput
+            accessibilityLabel="Valor recebido"
+            value={formatBRL(received ?? due)}
+            onChangeText={(t) => setReceived(maskBRL(t).value)}
+            keyboardType="number-pad"
+            className="mt-2 rounded-2xl border border-line bg-surface px-4 py-3 text-[17px] font-semibold text-ink"
+          />
+          <Text className="mb-3 mt-1.5 text-xs text-muted">
+            {received !== null && received !== due
+              ? `${received > due ? 'Acréscimo' : 'Desconto'} de ${formatBRL(Math.abs(received - due))} sobre o valor do atendimento (${formatBRL(due)}). `
+              : 'Mude o valor se cobrou diferente ou recebeu a mais. '}
+            {(received ?? due) > 0
+              ? `Entra como receita no Financeiro ${startOfDay(start) < startOfDay(new Date()) ? `em ${formatDateShort(start)}, dia do atendimento` : 'hoje'}${pkg ? ' (o restante já foi pago no pacote)' : ''}.`
+              : 'Nada entra no Financeiro.'}
           </Text>
+          <Text className="mb-2 text-[14px] font-semibold text-ink">Forma de pagamento</Text>
           <View className="flex-row flex-wrap gap-2">
             {METHODS.map((m) => (
               <Pressable accessibilityRole="button"

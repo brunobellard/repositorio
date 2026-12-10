@@ -158,6 +158,12 @@ export function useNotificationNavigation(enabled: boolean, onNewBooking?: () =>
     if (!enabled || Platform.OS === 'web' || pushUnsupportedHere) return;
 
     const open = (response: Notifications.NotificationResponse | null | undefined) => {
+      // Lembrete de confirmação (aviso local): abre a fila de confirmações
+      const data = response?.notification.request.content.data as { type?: string; date?: string } | undefined;
+      if (data?.type === 'confirm_queue') {
+        router.navigate({ pathname: '/confirmacoes', params: data.date ? { dia: data.date } : {} });
+        return;
+      }
       if (!isNewBooking(response?.notification)) return;
       reload.current?.();
       const date = (response!.notification.request.content.data as Partial<BookingPushData>).date;

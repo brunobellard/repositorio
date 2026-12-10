@@ -5,10 +5,11 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
+import { PaymentDatePicker, paymentDateToISO } from '@/components/payment-date';
 import { Avatar, Button, Chip, Field, SectionLabel } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { closeModal, notify } from '@/lib/confirm';
-import { addDays, formatDateShort, startOfDay } from '@/lib/dates';
+import { addDays, formatDateShort, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, formatPhone, maskBRL, normalize, onlyDigits } from '@/lib/format';
 import { activeFees, feeFor } from '@/lib/packages';
 import { colors, paymentLabels } from '@/theme/colors';
@@ -43,6 +44,8 @@ export default function VenderPacote() {
   const [name, setName] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('pix');
   const [validity, setValidity] = useState(0);
+  // Dia em que a cliente pagou (a receita entra no Financeiro nesse dia)
+  const [paidDay, setPaidDay] = useState(() => startOfDay(new Date()));
   const [saving, setSaving] = useState(false);
 
   const client = clients.find((c) => c.id === clientId);
@@ -89,10 +92,12 @@ export default function VenderPacote() {
       totalPaid: total,
       paymentMethod: method,
       expiresAt: expiresAt ? toISODate(expiresAt) : undefined,
+      paidAt: paymentDateToISO(paidDay),
     });
     setSaving(false);
     if (!ok) return;
-    notify('Pacote vendido', `${formatBRL(total)} foi lançado no Financeiro de hoje.`);
+    const when = isSameDay(paidDay, new Date()) ? 'de hoje' : `em ${formatDateShort(paidDay)}`;
+    notify('Pacote vendido', total > 0 ? `${formatBRL(total)} foi lançado no Financeiro ${when}.` : 'Nada foi lançado no Financeiro.');
     closeModal();
   }
 
@@ -250,6 +255,10 @@ export default function VenderPacote() {
             Taxa da maquininha: {formatBRL(fee)} · você recebe {formatBRL(total - fee)}
           </Text>
         ) : null}
+
+        {/* Data do pagamento */}
+        <SectionLabel>Data do pagamento</SectionLabel>
+        <PaymentDatePicker value={paidDay} onChange={setPaidDay} />
 
         {/* Validade */}
         <SectionLabel>Validade</SectionLabel>

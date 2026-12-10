@@ -14,9 +14,12 @@ export function RangeCalendar({
   end,
   onChange,
   allowPast = false,
+  allowFuture = true,
 }: {
   /** true: permite escolher datas passadas (ex: período de relatório) */
   allowPast?: boolean;
+  /** false: datas depois de hoje ficam bloqueadas (ex: data em que um pagamento foi feito) */
+  allowFuture?: boolean;
   start: Date | null;
   end: Date | null;
   onChange: (start: Date | null, end: Date | null) => void;
@@ -59,7 +62,8 @@ export function RangeCalendar({
         <View key={week[0].toDateString()} className="flex-row">
         {week.map((d) => {
           const other = d.getMonth() !== month.getMonth();
-          const past = !allowPast && d < today;
+          // "past" = dia bloqueado (passado sem allowPast, ou futuro sem allowFuture)
+          const past = (!allowPast && d < today) || (!allowFuture && d > today);
           const edge = (start && isSameDay(d, start)) || (end && isSameDay(d, end));
           return (
             <Pressable accessibilityRole="button" accessibilityLabel={d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} accessibilityState={{ disabled: past }}

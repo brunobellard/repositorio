@@ -165,6 +165,7 @@ const toAppointment = (r: any): Appointment => ({
   locationType: r.location_type === 'home_service' ? 'home_service' : 'fixed',
   serviceAddress: r.service_address ?? undefined,
   travelFee: Number(r.travel_fee ?? 0),
+  priceAdjustment: Number(r.price_adjustment ?? 0),
   busyUntil: r.busy_until ? new Date(r.busy_until).toISOString() : undefined,
   confirmToken: r.confirm_token ?? undefined,
   services: [...(r.appointment_services ?? [])]
@@ -204,6 +205,7 @@ const toPackage = (r: any): ClientPackage => ({
   status: r.status,
   expiresAt: r.expires_at ?? undefined,
   createdAt: r.created_at,
+  paidAt: r.paid_at ?? r.created_at,
 });
 const toTemplate = (r: any): MessageTemplate => ({
   channel: r.channel,
@@ -234,6 +236,13 @@ export interface NewAppointment {
   locationType?: LocationType;
   serviceAddress?: string;
   travelFee?: number;
+  /** Valor combinado diferente do preço dos serviços: diferença somada ao total */
+  priceAdjustment?: number;
+  /**
+   * Atendimento já feito (lançado num horário que passou): conclui logo depois de criar.
+   * method = forma de pagamento (null quando o pacote cobre tudo); amount = valor recebido.
+   */
+  completeWith?: { method: PaymentMethod | null; amount?: number };
 }
 
 export interface NewPackage {
@@ -244,6 +253,8 @@ export interface NewPackage {
   totalPaid: number;
   paymentMethod: PaymentMethod;
   expiresAt?: string; // 'YYYY-MM-DD'
+  /** Data do pagamento (ISO); sem ela, agora */
+  paidAt?: string;
 }
 
 export interface AppointmentChanges {
@@ -253,6 +264,8 @@ export interface AppointmentChanges {
   serviceIds?: string[];
   /** Observações da sessão editada */
   notes?: string;
+  /** Novo valor combinado (undefined = manter) */
+  totalPrice?: number;
 }
 
 interface Store {
@@ -319,7 +332,8 @@ interface Store {
   setAppointmentStatus: (id: string, status: Exclude<AppointmentStatus, 'concluido'>) => Promise<boolean>;
   /** `method` é ignorado em sessões de pacote (já foram pagas na venda) */
   /** true se concluiu (ou ficou na fila offline) */
-  completeAppointment: (id: string, method?: PaymentMethod) => Promise<boolean>;
+  /** Conclui e lança a receita; `amount` = valor recebido (sem ele, o que faltava pagar) */
+  completeAppointment: (id: string, method?: PaymentMethod, amount?: number) => Promise<boolean>;
 
   // Pacotes pré-pagos e taxas
   packages: ClientPackage[];
@@ -329,6 +343,11 @@ interface Store {
   updatePackage: (
     id: string,
     patch: { name: string; totalSessions: number; expiresAt?: string },
+  ) => Promise<boolean>;
+  /** Corrige valor pago, forma e data do pagamento do pacote (a receita acompanha) */
+  updatePackagePayment: (
+    id: string,
+    payment: { totalPaid: number; paymentMethod: PaymentMethod; paidAt: string },
   ) => Promise<boolean>;
   /** Exclui um pacote sem sessões marcadas, junto com a receita da venda */
   deletePackage: (id: string) => Promise<boolean>;
@@ -527,6 +546,7 @@ async function runOp(op: OutboxOp): Promise<{ code?: string; message?: string } 
       const { error } = await supabase.rpc('complete_appointment', {
         p_appointment_id: op.appointmentId,
         p_payment_method: op.method,
+        ...(op.amount != null ? { p_amount: op.amount } : {}),
       });
       return error;
     }
@@ -982,6 +1002,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         p_total_paid: p.totalPaid,
         p_payment_method: p.paymentMethod,
         p_expires_at: p.expiresAt ?? null,
+        ...(p.paidAt ? { p_paid_at: p.paidAt } : {}),
       });
       if (error) return fail(error);
       // Pacote novo + receita lançada (com taxa calculada no banco)
@@ -1020,6 +1041,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         .single();
       if (error) return fail(error);
       setPackages((list) => list.map((p) => (p.id === id ? toPackage(data) : p)));
+      return true;
+    },
+
+    async updatePackagePayment(id, { totalPaid, paymentMethod, paidAt }) {
+      const { data, error } = await supabase.rpc('update_package_payment', {
+        p_package_id: id,
+        p_total_paid: totalPaid,
+        p_payment_method: paymentMethod,
+        p_paid_at: paidAt,
+      });
+      if (error) return fail(error);
+      setPackages((list) => list.map((p) => (p.id === id ? toPackage(data) : p)));
+      // A receita da venda foi refeita no banco: troca a antiga pela nova
+      const { data: tx } = await supabase.from('transactions').select('*').eq('client_package_id', id);
+      const fresh = (tx ?? []).map(toTransaction);
+      setTransactions((list) =>
+        [...fresh, ...list.filter((t) => t.clientPackageId !== id)].sort((x, y) => y.occurredAt.localeCompare(x.occurredAt)),
+      );
       return true;
     },
 
@@ -1228,10 +1267,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       locationType = 'fixed',
       serviceAddress,
       travelFee = 0,
+      priceAdjustment = 0,
+      completeWith,
     }) {
       const starts = occurrences?.length ? occurrences : [startsAt];
       const home = locationType === 'home_service';
       const fee = home ? travelFee : 0;
+      const adj = Math.round(priceAdjustment * 100) / 100;
 
       /** Sem internet: guarda no aparelho e envia depois. Devolve quantos foram criados. */
       const queueOffline = (): number => {
@@ -1244,7 +1286,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!chosen.length) return 0;
         const id = newId();
         const minutes = chosen.reduce((t, s) => t + s.durationMin, 0);
-        const total = chosen.reduce((t, s) => t + s.price, 0) + fee;
+        const total = Math.max(chosen.reduce((t, s) => t + s.price, 0) + fee + adj, 0);
         const endsAt = new Date(new Date(starts[0]).getTime() + minutes * 60_000).toISOString();
         const optimistic: Appointment = {
           id,
@@ -1261,6 +1303,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           locationType,
           serviceAddress: home ? serviceAddress : undefined,
           travelFee: fee,
+          priceAdjustment: adj,
         };
         setAppointments((list) => [...list, optimistic]);
         enqueue({
@@ -1272,6 +1315,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ends_at: endsAt,
             status: 'pendente',
             total_price: total,
+            price_adjustment: adj,
             notes: notes ?? null,
             source: 'manual',
             client_package_id: clientPackageId ?? null,
@@ -1285,6 +1329,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             position: i + 1,
           })),
         });
+        // Atendimento já feito: a conclusão vai na fila logo depois da criação (mesma ordem no envio)
+        if (completeWith) {
+          setAppointments((list) => list.map((a) => (a.id === id ? { ...a, status: 'concluido' } : a)));
+          enqueue({ kind: 'completeAppointment', appointmentId: id, method: completeWith.method, amount: completeWith.amount ?? null });
+        }
         notify('Agendamento salvo no aparelho', 'Será enviado quando a internet voltar.', 'info');
         return 1;
       };
@@ -1295,6 +1344,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const extra = {
         ...(clientPackageId ? { p_client_package_id: clientPackageId } : {}),
         ...(home ? { p_location_type: 'home_service', p_service_address: serviceAddress ?? null, p_travel_fee: fee } : {}),
+        ...(adj ? { p_price_adjustment: adj } : {}),
       };
       let ids: string[];
       if (starts.length === 1) {
@@ -1313,6 +1363,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return 0;
         }
         ids = [data.id];
+        // Atendimento já feito: conclui e lança a receita (no dia do atendimento)
+        if (completeWith) {
+          const { data: tx, error: e } = await supabase.rpc('complete_appointment', {
+            p_appointment_id: data.id,
+            p_payment_method: completeWith.method,
+            ...(completeWith.amount !== undefined ? { p_amount: completeWith.amount } : {}),
+          });
+          if (e) fail(e); // o agendamento fica criado; dá para concluir depois na tela dele
+          else if (tx?.id) setTransactions((list) => [toTransaction(tx), ...list.filter((t) => t.appointmentId !== data.id)]);
+          if (clientPackageId) await refreshPackages();
+        }
       } else {
         const { data, error } = await supabase.rpc('create_appointment_series', {
           p_client_id: clientId,
@@ -1333,7 +1394,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return ids.length;
     },
 
-    async updateAppointments(editedId, ids, { shiftMs, serviceIds, notes }, scope) {
+    async updateAppointments(editedId, ids, { shiftMs, serviceIds, notes, totalPrice }, scope) {
       // Horário ou serviços mudaram (só as observações não contam: não tiram a sessão do padrão da série)
       if (shiftMs || serviceIds) {
         const { error } = await supabase.rpc('update_appointments', {
@@ -1349,6 +1410,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       if (notes !== undefined) {
         const { error: e } = await supabase.from('appointments').update({ notes: notes || null }).eq('id', editedId);
+        if (e) return fail(e);
+      }
+      // Valor combinado: depois dos serviços (o banco guarda a diferença para o preço deles)
+      if (totalPrice !== undefined) {
+        const { error: e } = await supabase.rpc('set_appointment_price', { p_ids: ids, p_total: totalPrice });
         if (e) return fail(e);
       }
       const { data } = await supabase.from('appointments').select(APPT_SELECT).in('id', ids);
@@ -1457,7 +1523,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return true;
     },
 
-    async completeAppointment(id, method) {
+    async completeAppointment(id, method, amount) {
       /** Offline: marca como concluído e mostra a receita prevista; o banco confirma depois */
       const queueOffline = (): boolean => {
         const appt = appointments.find((a) => a.id === id);
@@ -1468,7 +1534,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             list.map((p) => (p.id === appt.clientPackageId ? { ...p, usedSessions: p.usedSessions + 1 } : p)),
           );
         }
-        const gross = amountDue(appt, packages);
+        const gross = amount ?? amountDue(appt, packages);
+        // Atendimento de um dia que já passou: a receita entra no dia do atendimento (como no banco)
+        const occurredAt = startOfDay(new Date(appt.startsAt)) < startOfDay(new Date()) ? appt.startsAt : new Date().toISOString();
         if (method && gross > 0) {
           const fee = feeFor(gross, method, activeFees(profile));
           setTransactions((list) => [
@@ -1480,7 +1548,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               description: appt.services.map((s) => s.name).join(' + '),
               paymentMethod: method,
               appointmentId: id,
-              occurredAt: new Date().toISOString(),
+              occurredAt,
               grossAmount: gross,
               feeAmount: fee,
               netAmount: gross - fee,
@@ -1488,7 +1556,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ...list.filter((t) => t.appointmentId !== id),
           ]);
         }
-        enqueue({ kind: 'completeAppointment', appointmentId: id, method: method ?? null });
+        enqueue({ kind: 'completeAppointment', appointmentId: id, method: method ?? null, amount: amount ?? null });
         notify('Atendimento concluído', 'Salvo no aparelho; será sincronizado quando a internet voltar.', 'info');
         return true;
       };
@@ -1498,6 +1566,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.rpc('complete_appointment', {
         p_appointment_id: id,
         p_payment_method: method ?? null,
+        ...(amount !== undefined ? { p_amount: amount } : {}),
       });
       // Parecia conectado, mas o envio falhou (Wi-Fi sem internet, sinal fraco): guarda na fila
       if (error && isNetworkError(error)) return queueOffline();

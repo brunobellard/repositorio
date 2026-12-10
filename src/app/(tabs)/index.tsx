@@ -14,6 +14,7 @@ import { useStore } from '@/data/store';
 import { confirmAction } from '@/lib/confirm';
 import { GettingStarted } from '@/components/agenda/getting-started';
 import { OnlineRequestsBanner } from '@/components/agenda/online-requests';
+import { ConfirmationsBanner } from '@/components/agenda/confirmations-banner';
 import { ShareLinkButton } from '@/components/share-link-button';
 import { preloadAppointmentRoutes } from '@/lib/preload-routes';
 import { addDays, atMinutes, formatDayTitle, isSameDay, startOfDay, startOfWeek } from '@/lib/dates';
@@ -174,6 +175,7 @@ export default function AgendaScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}>
         <OnlineRequestsBanner />
+        <ConfirmationsBanner />
         <GettingStarted />
         <CalendarHeader
           mode={mode}

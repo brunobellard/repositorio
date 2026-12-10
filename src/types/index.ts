@@ -152,6 +152,8 @@ export interface Appointment {
   serviceAddress?: string;
   /** Taxa de deslocamento (já somada em totalPrice) */
   travelFee: number;
+  /** Diferença combinada com a cliente em relação ao preço dos serviços (já somada em totalPrice) */
+  priceAdjustment: number;
   /**
    * "Ocupado até", gravado pelo banco: fim + deslocamento usado quando o atendimento foi marcado.
    * Mudar o deslocamento em Ajustes não altera os já marcados. Vazio enquanto não sincronizou.
@@ -209,6 +211,8 @@ export interface ClientPackage {
   status: PackageStatus;
   expiresAt?: string; // 'YYYY-MM-DD'
   createdAt: string;
+  /** Quando o pacote foi pago (a receita entra nesta data) */
+  paidAt: string;
 }
 
 export interface MessageTemplate {

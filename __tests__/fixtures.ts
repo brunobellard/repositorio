@@ -15,6 +15,7 @@ export function appt(p: Partial<Appointment> = {}): Appointment {
     source: 'manual',
     locationType: 'fixed',
     travelFee: 0,
+    priceAdjustment: 0,
     ...p,
   };
 }
@@ -31,6 +32,7 @@ export function pkg(p: Partial<ClientPackage> = {}): ClientPackage {
     paymentMethod: 'pix',
     status: 'active',
     createdAt: '2030-01-01T12:00:00.000Z',
+    paidAt: '2030-01-01T12:00:00.000Z',
     ...p,
   };
 }

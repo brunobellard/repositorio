@@ -291,6 +291,7 @@ export default function AjustesScreen() {
         <SectionLabel>Comunicação</SectionLabel>
         <Card className="py-1">
           <Row icon="chatbubbles-outline" label="Modelos de mensagem" href="/ajustes/mensagens" />
+          <Row icon="checkmark-done-outline" label="Confirmações e lembrete diário" href="/confirmacoes" />
           <Row
             icon="refresh-circle-outline"
             label="Retorno de clientes"
