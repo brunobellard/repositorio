@@ -348,10 +348,27 @@ export default function AgendamentoDetalhe() {
             <Text className="text-[14px] text-muted">{formatBRL(appt.travelFee)}</Text>
           </View>
         ) : null}
+        {appt.priceAdjustment ? (
+          <View className="mb-1.5 flex-row justify-between">
+            <Text className="text-[14px] text-ink">{appt.priceAdjustment > 0 ? 'Acréscimo' : 'Desconto'}</Text>
+            <Text className="text-[14px] text-muted">
+              {appt.priceAdjustment > 0 ? '+' : '−'} {formatBRL(Math.abs(appt.priceAdjustment))}
+            </Text>
+          </View>
+        ) : null}
         <View className="mt-1.5 flex-row justify-between">
           <Text className="text-[15px] font-semibold text-ink">{appt.clientPackageId ? 'A receber' : 'Total'}</Text>
           <Text className="text-[15px] font-semibold text-ink">{formatBRL(due)}</Text>
         </View>
+        {/* Concluído com valor diferente do combinado (desconto na hora, gorjeta, sem cobrança) */}
+        {appt.status === 'concluido' && (income?.amount ?? 0) !== due ? (
+          <View className="mt-1 flex-row justify-between">
+            <Text className="text-[14px] text-primary-dark">Recebido</Text>
+            <Text className="text-[14px] font-semibold text-primary-dark">
+              {income ? formatBRL(income.amount) : 'Sem cobrança'}
+            </Text>
+          </View>
+        ) : null}
         {/* Pacote usado nesta sessão: toque para ver ou corrigir (nome, sessões, validade) */}
         {pkg ? (
           <Pressable

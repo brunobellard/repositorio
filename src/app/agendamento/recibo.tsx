@@ -64,7 +64,12 @@ export default function Comprovante() {
   // Pacote paga uma sessão de cada serviço dele; o resto (outros serviços, deslocamento) foi pago à parte
   const due = amountDue(appt, packages);
   // Antes de concluir ainda não houve pagamento: mostra só "Total"
-  const totalLabel = appt.status === 'concluido' ? 'Total pago' : 'Total';
+  const done = appt.status === 'concluido';
+  const totalLabel = done ? 'Total pago' : 'Total';
+  // Concluído: vale o que foi recebido de fato (desconto, acréscimo, gorjeta). Sem receita = não houve cobrança
+  const paid = done ? (income?.amount ?? 0) : due;
+  const showTotal = !pkg || due > 0 || paid > 0;
+  const noCharge = done && paid === 0;
   const priceLabel = (s: (typeof appt.services)[number]) =>
     pkg?.serviceIds?.includes(s.serviceId) ? 'pacote' : formatBRL(s.price);
   const address = formatAddress(profile);
@@ -85,7 +90,11 @@ export default function Comprovante() {
       appt!.travelFee ? `🚗 Deslocamento — ${formatBRL(appt!.travelFee)}` : '',
       '',
       pkg ? `🎟️ *Descontado do pacote* "${pkg.name}"\nRestam ${remaining} de ${pkg.totalSessions} sessões` : '',
-      !pkg || due > 0 ? `💳 *${totalLabel}: ${formatBRL(due)}*${method ? ` (${paymentLabels[method]})` : ''}` : '',
+      showTotal
+        ? noCharge
+          ? '💳 *Sem cobrança*'
+          : `💳 *${totalLabel}: ${formatBRL(paid)}*${method ? ` (${paymentLabels[method]})` : ''}`
+        : '',
       '',
       address ? `📍 ${address}` : '',
       profile.instagram ? `📷 @${profile.instagram}` : '',
@@ -188,10 +197,16 @@ export default function Comprovante() {
               </Text>
             </View>
           ) : null}
-          {!pkg || due > 0 ? (
+          {showTotal ? (
             <View className={pkg ? 'mt-3' : ''}>
-              <Line label={totalLabel} value={formatBRL(due)} strong />
-              <Line label="Forma de pagamento" value={method ? paymentLabels[method] : '—'} />
+              {noCharge ? (
+                <Line label={totalLabel} value="Sem cobrança" strong />
+              ) : (
+                <>
+                  <Line label={totalLabel} value={formatBRL(paid)} strong />
+                  <Line label="Forma de pagamento" value={method ? paymentLabels[method] : '—'} />
+                </>
+              )}
             </View>
           ) : null}
 
