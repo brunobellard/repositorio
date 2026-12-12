@@ -14,6 +14,7 @@ import { useAuth } from '@/data/auth';
 import { useBiometricLock } from '@/data/biometric-lock';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { requireFeature } from '@/lib/upgrade';
+import { appVersionLabel } from '@/lib/app-version';
 import { confirmAction, notify } from '@/lib/confirm';
 import { formatPhone } from '@/lib/format';
 import { pushUnsupportedHere, registerForPushAsync, sendTestNotificationAsync } from '@/services/notifications';
@@ -359,6 +360,7 @@ export default function AjustesScreen() {
             }
           />
         </Card>
+        <Text className="mt-4 text-center text-xs text-muted">{appVersionLabel()}</Text>
       </ScrollView>
     </Screen>
   );
