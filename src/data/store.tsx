@@ -56,6 +56,7 @@ import type {
   Service,
   ServiceArea,
   Transaction,
+  BalanceEntry,
 } from '@/types';
 
 // ---------------------------------------------------------------------
@@ -192,6 +193,16 @@ const toTransaction = (r: any): Transaction => ({
   grossAmount: Number(r.gross_amount ?? r.amount),
   feeAmount: Number(r.fee_amount ?? 0),
   netAmount: Number(r.net_amount ?? r.amount),
+});
+const toBalanceEntry = (r: any): BalanceEntry => ({
+  id: r.id,
+  clientId: r.client_id,
+  amount: Number(r.amount),
+  kind: r.kind,
+  appointmentId: r.appointment_id ?? undefined,
+  transactionId: r.transaction_id ?? undefined,
+  note: r.note ?? undefined,
+  occurredAt: new Date(r.occurred_at).toISOString(),
 });
 const toPackage = (r: any): ClientPackage => ({
   id: r.id,
@@ -332,8 +343,27 @@ interface Store {
   setAppointmentStatus: (id: string, status: Exclude<AppointmentStatus, 'concluido'>) => Promise<boolean>;
   /** `method` é ignorado em sessões de pacote (já foram pagas na venda) */
   /** true se concluiu (ou ficou na fila offline) */
-  /** Conclui e lança a receita; `amount` = valor recebido (sem ele, o que faltava pagar) */
-  completeAppointment: (id: string, method?: PaymentMethod, amount?: number) => Promise<boolean>;
+  /**
+   * Conclui e lança a receita; `amount` = dinheiro recebido (sem ele, o que faltava pagar).
+   * `balance`: crédito da cliente usado e o que fazer com a diferença (guardar como crédito
+   * ou deixar como dívida). Com `balance`, precisa de internet.
+   */
+  completeAppointment: (
+    id: string,
+    method?: PaymentMethod,
+    amount?: number,
+    balance?: { creditUsed?: number; leftover?: 'credito' | 'divida' },
+  ) => Promise<boolean>;
+
+  // Saldo da cliente (crédito e dívida)
+  balanceEntries: BalanceEntry[];
+  /** Dinheiro recebido fora de um atendimento: entra no Financeiro e abate a dívida (ou vira crédito) */
+  registerClientPayment: (
+    clientId: string,
+    p: { amount: number; paymentMethod: PaymentMethod; paidAt: string; note?: string },
+  ) => Promise<boolean>;
+  /** Apaga um pagamento lançado por engano (sai do saldo e do Financeiro) */
+  deleteClientPayment: (entryId: string) => Promise<boolean>;
 
   // Pacotes pré-pagos e taxas
   packages: ClientPackage[];
@@ -572,6 +602,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [packages, setPackages] = useState<ClientPackage[]>([]);
   const [serviceAreas, setServiceAreas] = useState<ServiceArea[]>([]);
+  const [balanceEntries, setBalanceEntries] = useState<BalanceEntry[]>([]);
   const [clientHistory, setClientHistory] = useState<Record<string, ClientHistory>>({});
   const [businessHours, setBusinessHours] = useState<BusinessHours[]>(defaultBusinessHours);
   const [hoursAvailable, setHoursAvailable] = useState(true);
@@ -675,6 +706,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setPackages(snap.packages);
     setServiceAreas(snap.serviceAreas ?? []);
     setClientHistory(snap.clientHistory ?? {});
+    setBalanceEntries(snap.balanceEntries ?? []);
   }, []);
 
   /**
@@ -709,6 +741,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       supabase.from('service_areas').select('*').order('neighborhood_name'),
       // Sem a função (migração pendente): resumo vazio, o app usa só os 12 meses carregados
       supabase.rpc('client_history_summary'),
+      // Saldo das clientes (todos os movimentos; sem a tabela, migração pendente: vazio)
+      fetchAll(() => supabase.from('client_balance_entries').select('*').order('occurred_at', { ascending: false }).order('id')),
     ]);
     const errorOf = (r: Awaited<ReturnType<typeof fetchEverything>>) =>
       [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[8]].find((x) => x.error)?.error;
@@ -720,7 +754,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { error: refreshError } = await supabase.auth.refreshSession();
       if (!refreshError) results = await fetchEverything();
     }
-    const [p, s, c, a, b, t, m, h, pk, ar, ch] = results;
+    const [p, s, c, a, b, t, m, h, pk, ar, ch, be] = results;
     // Saiu ou trocou de conta enquanto carregava: descarta (não mistura dados de contas diferentes)
     if (activeUser.current !== userId) return false;
     const firstError = errorOf(results);
@@ -750,6 +784,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       packages: (pk.data ?? []).map(toPackage),
       serviceAreas: (ar.data ?? []).map(toArea),
       clientHistory: ch.error ? undefined : toClientHistory(ch.data ?? []),
+      balanceEntries: be.error ? [] : (be.data ?? []).map(toBalanceEntry),
     };
     applySnapshot(snap);
     setHistoryFrom(since);
@@ -773,11 +808,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           packages,
           serviceAreas,
           clientHistory,
+          balanceEntries,
         }),
       400,
     );
     return () => clearTimeout(t);
-  }, [userId, loadedFor, profile, services, clients, appointments, blocks, transactions, templates, businessHours, packages, serviceAreas, clientHistory]);
+  }, [userId, loadedFor, profile, services, clients, appointments, blocks, transactions, templates, businessHours, packages, serviceAreas, clientHistory, balanceEntries]);
 
   /**
    * Envia a fila de alterações feitas offline, na ordem em que foram feitas.
@@ -928,6 +964,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   async function refreshAppointment(id: string) {
     const { data } = await supabase.from('appointments').select(APPT_SELECT).eq('id', id).single();
     if (data) setAppointments((list) => list.map((x) => (x.id === id ? toAppointment(data) : x)));
+  }
+
+  /** Recarrega os movimentos do saldo de uma cliente */
+  async function refreshBalance(clientId: string) {
+    const { data, error } = await supabase
+      .from('client_balance_entries')
+      .select('*')
+      .eq('client_id', clientId)
+      .order('occurred_at', { ascending: false })
+      .order('id');
+    if (error) return;
+    setBalanceEntries((list) => [...(data ?? []).map(toBalanceEntry), ...list.filter((e) => e.clientId !== clientId)]);
   }
 
   async function refreshPackages() {
@@ -1498,6 +1546,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (prev.find((a) => a.id === id)?.status === 'concluido' || transactions.some((t) => t.appointmentId === id)) {
         await supabase.from('transactions').delete().eq('appointment_id', id);
         setTransactions((list) => list.filter((t) => t.appointmentId !== id));
+        // O banco também apaga o crédito/dívida que vieram da conclusão
+        setBalanceEntries((list) => list.filter((e) => e.appointmentId !== id));
       }
       // Sessão de pacote: o banco devolve/consome o crédito; atualiza o saldo na tela
       if (prev.find((a) => a.id === id)?.clientPackageId) await refreshPackages();
@@ -1523,7 +1573,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return true;
     },
 
-    async completeAppointment(id, method, amount) {
+    async completeAppointment(id, method, amount, balance) {
+      const usesBalance = !!balance && (!!balance.creditUsed || !!balance.leftover);
+      // Crédito e dívida mexem no saldo: só com internet, para o saldo não ficar errado
+      if (usesBalance && !(await isOnline())) {
+        notify('Sem conexão', 'Para usar o crédito ou deixar valor pendente, conecte-se à internet.', 'info');
+        return false;
+      }
       /** Offline: marca como concluído e mostra a receita prevista; o banco confirma depois */
       const queueOffline = (): boolean => {
         const appt = appointments.find((a) => a.id === id);
@@ -1567,9 +1623,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         p_appointment_id: id,
         p_payment_method: method ?? null,
         ...(amount !== undefined ? { p_amount: amount } : {}),
+        ...(balance?.creditUsed ? { p_credit_used: balance.creditUsed } : {}),
+        ...(balance?.leftover ? { p_leftover: balance.leftover } : {}),
       });
       // Parecia conectado, mas o envio falhou (Wi-Fi sem internet, sinal fraco): guarda na fila
-      if (error && isNetworkError(error)) return queueOffline();
+      if (error && isNetworkError(error) && !usesBalance) return queueOffline();
       if (error) return fail(error);
       // Receita do que não foi pago pelo pacote (vazio quando o pacote cobre tudo)
       if (data?.id) {
@@ -1577,6 +1635,47 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       if (appointments.find((a) => a.id === id)?.clientPackageId) await refreshPackages();
       await refreshAppointment(id);
+      // Movimentos do saldo desta cliente (inclusive os apagados ao concluir de novo)
+      const clientId = appointments.find((a) => a.id === id)?.clientId;
+      if (clientId && (usesBalance || balanceEntries.some((e) => e.appointmentId === id))) await refreshBalance(clientId);
+      return true;
+    },
+
+    balanceEntries,
+
+    async registerClientPayment(clientId, { amount, paymentMethod, paidAt, note }) {
+      if (!(await isOnline())) {
+        notify('Sem conexão', 'Para registrar o pagamento, conecte-se à internet.', 'info');
+        return false;
+      }
+      const { data, error } = await supabase.rpc('register_client_payment', {
+        p_client_id: clientId,
+        p_amount: amount,
+        p_payment_method: paymentMethod,
+        p_paid_at: paidAt,
+        p_note: note ?? null,
+      });
+      if (error) return fail(error);
+      const entry = toBalanceEntry(data);
+      setBalanceEntries((list) => [entry, ...list]);
+      if (entry.transactionId) {
+        const { data: tx } = await supabase.from('transactions').select('*').eq('id', entry.transactionId).single();
+        if (tx) setTransactions((list) => [toTransaction(tx), ...list]);
+      }
+      track('client_payment_registered', { method: paymentMethod });
+      return true;
+    },
+
+    async deleteClientPayment(entryId) {
+      if (!(await isOnline())) {
+        notify('Sem conexão', 'Para apagar o pagamento, conecte-se à internet.', 'info');
+        return false;
+      }
+      const entry = balanceEntries.find((e) => e.id === entryId);
+      const { error } = await supabase.rpc('delete_client_payment', { p_entry_id: entryId });
+      if (error) return fail(error);
+      setBalanceEntries((list) => list.filter((e) => e.id !== entryId));
+      if (entry?.transactionId) setTransactions((list) => list.filter((t) => t.id !== entry.transactionId));
       return true;
     },
 

@@ -24,6 +24,7 @@ import type {
   Service,
   ServiceArea,
   Transaction,
+  BalanceEntry,
 } from '@/types';
 
 // ---------------------------------------------------------------------
@@ -83,6 +84,8 @@ export interface Snapshot {
   serviceAreas?: ServiceArea[];
   /** Opcional: caches antigos não têm */
   clientHistory?: Record<string, ClientHistory>;
+  /** Opcional: caches antigos não têm */
+  balanceEntries?: BalanceEntry[];
 }
 
 const cacheKey = (uid: string) => `agenda-beleza:cache:v1:${uid}`;

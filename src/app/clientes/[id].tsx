@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Avatar, Button, Card, EmptyState, SectionLabel, StatusPill } from '@/components/ui';
+import { ClientBalance } from '@/components/client-balance';
 import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { confirmAction, notify } from '@/lib/confirm';
@@ -197,6 +198,8 @@ export default function FichaCliente() {
       ) : (
         <Text className="text-[13px] text-muted">Nenhum pacote. Venda sessões antecipadas com desconto.</Text>
       )}
+
+      <ClientBalance clientId={client.id} />
 
       <SectionLabel>Dados</SectionLabel>
       <Card>

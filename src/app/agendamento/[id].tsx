@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { SeriesScopeSheet } from '@/components/sheet';
-import { Avatar, Button, Card, SectionLabel, StatusPill } from '@/components/ui';
+import { Avatar, Button, Card, Chip, SectionLabel, StatusPill } from '@/components/ui';
 import {
   describeRRule,
   hasOpenSiblings,
@@ -23,6 +23,7 @@ import { showToast } from '@/components/toast';
 import { track } from '@/lib/analytics';
 import { confirmAction, notify } from '@/lib/confirm';
 import { amountDue, availableCredits, packageCovered } from '@/lib/packages';
+import { clientBalance } from '@/lib/balance';
 import { formatDateShort, formatDayTitle, formatDuration, formatTime, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, formatPhone, maskBRL } from '@/lib/format';
 import { buildVars, composeEmailHtml, emailProvider, fillTemplate, sendWhatsApp } from '@/services/messaging';
@@ -48,12 +49,17 @@ export default function AgendamentoDetalhe() {
     cancelAppointments,
     closeOpenSeries,
     packages,
+    balanceEntries,
     loading,
   } = useStore();
   const access = usePlanAccess();
   const [askPayment, setAskPayment] = useState(false);
   // Valor recebido de fato (desconto, acréscimo, gorjeta); null = o valor devido
   const [received, setReceived] = useState<number | null>(null);
+  // Usar o crédito da cliente para pagar (parte ou tudo)
+  const [useCredit, setUseCredit] = useState(false);
+  // Diferença entre o recebido e o valor: null = gorjeta/desconto; 'credito' = guardar; 'divida' = fica devendo
+  const [leftover, setLeftover] = useState<'credito' | 'divida' | null>(null);
   const [askCancelScope, setAskCancelScope] = useState(false);
   // Forma de pagamento sendo processada ('pacote' para sessão de pacote): trava toques repetidos
   const [completing, setCompleting] = useState<PaymentMethod | 'pacote' | null>(null);
@@ -97,18 +103,33 @@ export default function AgendamentoDetalhe() {
   // O pacote paga uma sessão do serviço dele; outros serviços e o deslocamento são cobrados à parte
   const covered = packageCovered(appt, packages);
   const due = amountDue(appt, packages);
+  // Saldo da cliente: crédito disponível (a favor) ou o que ela já deve
+  const balance = clientBalance(balanceEntries, appt.clientId);
+  const apptBalance = balanceEntries.filter((e) => e.appointmentId === appt.id);
+  const creditUsed = useCredit ? Math.min(Math.max(balance, 0), due) : 0;
+  const toPay = Math.round((due - creditUsed) * 100) / 100;
+  const paidNow = received ?? toPay;
+  const diff = Math.round((paidNow - toPay) * 100) / 100;
+  const leftoverMode = diff > 0 ? (leftover === 'credito' ? 'credito' : null) : diff < 0 ? (leftover === 'divida' ? 'divida' : null) : null;
 
   /** Conclui uma vez só (trava toques repetidos) e vibra de leve ao terminar. */
   async function finish(method?: PaymentMethod) {
     if (completing) return;
     setCompleting(method ?? 'pacote');
-    // Sem mudança no valor, o banco usa o que faltava pagar (mesma regra de antes)
-    const ok = await completeAppointment(appt!.id, method, received !== null && received !== due ? received : undefined);
+    // Sem mudança no valor e sem crédito, o banco usa o que faltava pagar (mesma regra de antes)
+    const ok = await completeAppointment(
+      appt!.id,
+      paidNow > 0 ? method : undefined,
+      received !== null || creditUsed > 0 ? paidNow : undefined,
+      creditUsed > 0 || leftoverMode ? { creditUsed, leftover: leftoverMode ?? undefined } : undefined,
+    );
     setCompleting(null);
     if (!ok) return;
     track('appointment_completed', {
-      method: method ?? 'pacote',
+      method: method ?? (appt!.clientPackageId ? 'pacote' : 'sem_cobranca'),
       package: !!appt!.clientPackageId,
+      credit_used: creditUsed > 0,
+      leftover: leftoverMode ?? 'nenhum',
       minutes_after_end: Math.round((new Date().getTime() - new Date(appt!.endsAt).getTime()) / 60_000),
     });
     setAskPayment(false);
@@ -361,14 +382,27 @@ export default function AgendamentoDetalhe() {
           <Text className="text-[15px] font-semibold text-ink">{formatBRL(due)}</Text>
         </View>
         {/* Concluído com valor diferente do combinado (desconto na hora, gorjeta, sem cobrança) */}
-        {appt.status === 'concluido' && (income?.amount ?? 0) !== due ? (
+        {appt.status === 'concluido' && ((income?.amount ?? 0) !== due || apptBalance.length) ? (
           <View className="mt-1 flex-row justify-between">
             <Text className="text-[14px] text-primary-dark">Recebido</Text>
             <Text className="text-[14px] font-semibold text-primary-dark">
-              {income ? formatBRL(income.amount) : 'Sem cobrança'}
+              {income ? formatBRL(income.amount) : apptBalance.length ? formatBRL(0) : 'Sem cobrança'}
             </Text>
           </View>
         ) : null}
+        {/* Saldo da cliente movimentado por este atendimento */}
+        {appt.status === 'concluido'
+          ? apptBalance.map((e) => (
+              <View key={e.id} className="mt-1 flex-row justify-between">
+                <Text className="text-[14px] text-muted">
+                  {e.kind === 'uso_credito' ? 'Pago com crédito' : e.kind === 'credito' ? 'Guardado como crédito' : 'Ficou devendo'}
+                </Text>
+                <Text className={`text-[14px] font-semibold ${e.kind === 'divida' ? 'text-[#8A6420]' : 'text-ink'}`}>
+                  {formatBRL(Math.abs(e.amount))}
+                </Text>
+              </View>
+            ))
+          : null}
         {/* Pacote usado nesta sessão: toque para ver ou corrigir (nome, sessões, validade) */}
         {pkg ? (
           <Pressable
@@ -439,25 +473,85 @@ export default function AgendamentoDetalhe() {
 
       {askPayment && appt.status !== 'concluido' ? (
         <Card className="mt-3">
+          {/* Saldo da cliente: crédito para usar, ou aviso do que ela já deve */}
+          {balance > 0 && due > 0 ? (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: useCredit }}
+              accessibilityLabel={`Usar crédito da cliente, ${formatBRL(balance)} disponível`}
+              onPress={() => {
+                setUseCredit((v) => !v);
+                setReceived(null);
+                setLeftover(null);
+              }}
+              className={`mb-3 flex-row items-center rounded-2xl border px-3 py-3 ${useCredit ? 'border-primary bg-primary-soft' : 'border-line bg-surface'}`}>
+              <Ionicons name={useCredit ? 'checkbox' : 'square-outline'} size={20} color={useCredit ? colors.primaryDark : colors.muted} />
+              <View className="ml-2 flex-1">
+                <Text className="text-[14px] font-semibold text-ink">Usar crédito da cliente</Text>
+                <Text className="text-xs text-muted">
+                  {useCredit
+                    ? `${formatBRL(creditUsed)} pagos com o crédito${balance - creditUsed > 0 ? `; sobram ${formatBRL(balance - creditUsed)}` : ''}.`
+                    : `Ela tem ${formatBRL(balance)} de crédito.`}
+                </Text>
+              </View>
+            </Pressable>
+          ) : balance < 0 ? (
+            <View className="mb-3 flex-row items-center rounded-2xl bg-[#FBF3E4] px-3 py-2.5">
+              <Ionicons name="alert-circle-outline" size={18} color="#8A6420" />
+              <Text className="ml-2 flex-1 text-[13px] text-[#8A6420]">
+                Esta cliente já deve {formatBRL(-balance)} de outros atendimentos.
+              </Text>
+            </View>
+          ) : null}
           <Text className="text-[14px] font-semibold text-ink">Valor recebido</Text>
           <TextInput
             accessibilityLabel="Valor recebido"
-            value={formatBRL(received ?? due)}
+            value={formatBRL(paidNow)}
             onChangeText={(t) => setReceived(maskBRL(t).value)}
             keyboardType="number-pad"
             className="mt-2 rounded-2xl border border-line bg-surface px-4 py-3 text-[17px] font-semibold text-ink"
           />
+          {diff !== 0 ? (
+            <>
+              <Text className="mb-2 mt-2 text-[13px] text-ink">
+                {diff > 0
+                  ? `Recebeu ${formatBRL(diff)} a mais. O que fazer com essa diferença?`
+                  : paidNow === 0
+                    ? `Nada recebido agora dos ${formatBRL(toPay)}. O que fazer com esse valor?`
+                    : `Recebeu ${formatBRL(paidNow)} de ${formatBRL(toPay)}; faltam ${formatBRL(-diff)}. O que fazer com essa diferença?`}
+              </Text>
+              <View className="flex-row flex-wrap">
+                <Chip
+                  label={diff > 0 ? 'Gorjeta / acréscimo' : 'Desconto'}
+                  selected={!leftoverMode}
+                  onPress={() => setLeftover(null)}
+                />
+                <Chip
+                  label={diff > 0 ? 'Guardar como crédito' : 'Fica devendo'}
+                  selected={!!leftoverMode}
+                  onPress={() => setLeftover(diff > 0 ? 'credito' : 'divida')}
+                />
+              </View>
+            </>
+          ) : null}
           <Text className="mb-3 mt-1.5 text-xs text-muted">
-            {received !== null && received !== due
-              ? `${received > due ? 'Acréscimo' : 'Desconto'} de ${formatBRL(Math.abs(received - due))} sobre o valor do atendimento (${formatBRL(due)}). `
-              : 'Mude o valor se cobrou diferente ou recebeu a mais. '}
-            {(received ?? due) > 0
-              ? `Entra como receita no Financeiro ${startOfDay(start) < startOfDay(new Date()) ? `em ${formatDateShort(start)}, dia do atendimento` : 'hoje'}${pkg ? ' (o restante já foi pago no pacote)' : ''}.`
+            {diff === 0 ? 'Mude o valor se cobrou diferente ou recebeu a mais. ' : ''}
+            {leftoverMode === 'credito'
+              ? `${formatBRL(diff)} ficam de crédito para a próxima vez. `
+              : leftoverMode === 'divida'
+                ? `${formatBRL(-diff)} ficam pendentes na ficha da cliente. `
+                : ''}
+            {paidNow > 0
+              ? `${formatBRL(paidNow)} entra como receita no Financeiro ${startOfDay(start) < startOfDay(new Date()) ? `em ${formatDateShort(start)}, dia do atendimento` : 'hoje'}${pkg ? ' (o restante já foi pago no pacote)' : ''}.`
               : 'Nada entra no Financeiro.'}
           </Text>
-          <Text className="mb-2 text-[14px] font-semibold text-ink">Forma de pagamento</Text>
+          {paidNow === 0 ? (
+            <Button title="Concluir" icon="checkmark-done-outline" onPress={() => finish()} loading={!!completing} />
+          ) : (
+            <Text className="mb-2 text-[14px] font-semibold text-ink">Forma de pagamento</Text>
+          )}
           <View className="flex-row flex-wrap gap-2">
-            {METHODS.map((m) => (
+            {(paidNow === 0 ? [] : METHODS).map((m) => (
               <Pressable accessibilityRole="button"
                 key={m}
                 disabled={!!completing}

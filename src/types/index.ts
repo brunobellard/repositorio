@@ -188,6 +188,24 @@ export interface Transaction {
   netAmount: number;
 }
 
+/**
+ * Movimento do saldo da cliente. amount > 0 = a favor da cliente; < 0 = ela deve.
+ * credito: sobra guardada · divida: parte que ficou para depois ·
+ * uso_credito: crédito usado num atendimento · pagamento: dinheiro recebido depois
+ */
+export type BalanceKind = 'credito' | 'divida' | 'uso_credito' | 'pagamento';
+
+export interface BalanceEntry {
+  id: string;
+  clientId: string;
+  amount: number;
+  kind: BalanceKind;
+  appointmentId?: string;
+  transactionId?: string;
+  note?: string;
+  occurredAt: string;
+}
+
 /** Percentual cobrado por forma de pagamento (ex: 4.99 = 4,99%) */
 export interface PaymentFees {
   debit: number;

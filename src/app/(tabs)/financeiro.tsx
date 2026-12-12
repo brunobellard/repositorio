@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { ExportFinanceSheet } from '@/components/export-sheets';
+import { BalanceSummary } from '@/components/balance-summary';
 import { FinanceSkeleton } from '@/components/skeleton';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 import { Card, EmptyState, Fab, Screen, ScreenTitle, SectionLabel, Segmented } from '@/components/ui';
@@ -195,6 +196,9 @@ export default function FinanceiroScreen() {
           />
           <Stat label="Atendimentos pagos" value={served} count />
         </View>
+
+        {/* Saldo das clientes: o que ainda vão pagar e o crédito que têm guardado */}
+        <BalanceSummary />
 
         <SectionLabel>Transações</SectionLabel>
         <View className="mt-3">

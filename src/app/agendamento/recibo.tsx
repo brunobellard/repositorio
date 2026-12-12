@@ -35,7 +35,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 export default function Comprovante() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { appointments, clients, profile, transactions, packages } = useStore();
+  const { appointments, clients, profile, transactions, packages, balanceEntries } = useStore();
   const access = usePlanAccess();
   const card = useRef<ComponentRef<typeof View>>(null);
   const [sharing, setSharing] = useState(false);
@@ -68,8 +68,19 @@ export default function Comprovante() {
   const totalLabel = done ? 'Total pago' : 'Total';
   // Concluído: vale o que foi recebido de fato (desconto, acréscimo, gorjeta). Sem receita = não houve cobrança
   const paid = done ? (income?.amount ?? 0) : due;
+  // Saldo da cliente movimentado por este atendimento
+  const apptEntries = balanceEntries.filter((e) => e.appointmentId === appt.id);
+  const sumOf = (kind: string) => Math.abs(apptEntries.filter((e) => e.kind === kind).reduce((t, e) => t + e.amount, 0));
+  const creditUsed = done ? sumOf('uso_credito') : 0;
+  const creditSaved = done ? sumOf('credito') : 0;
+  const debt = done ? sumOf('divida') : 0;
+  const balanceLines = [
+    creditUsed ? { label: 'Pago com crédito', value: formatBRL(creditUsed) } : null,
+    creditSaved ? { label: 'Guardado como crédito', value: formatBRL(creditSaved) } : null,
+    debt ? { label: 'Fica para pagar depois', value: formatBRL(debt) } : null,
+  ].filter((l): l is { label: string; value: string } => !!l);
   const showTotal = !pkg || due > 0 || paid > 0;
-  const noCharge = done && paid === 0;
+  const noCharge = done && paid === 0 && !creditUsed && !debt;
   const priceLabel = (s: (typeof appt.services)[number]) =>
     pkg?.serviceIds?.includes(s.serviceId) ? 'pacote' : formatBRL(s.price);
   const address = formatAddress(profile);
@@ -95,6 +106,7 @@ export default function Comprovante() {
           ? '💳 *Sem cobrança*'
           : `💳 *${totalLabel}: ${formatBRL(paid)}*${method ? ` (${paymentLabels[method]})` : ''}`
         : '',
+      ...balanceLines.map((l) => `${l.label}: ${l.value}`),
       '',
       address ? `📍 ${address}` : '',
       profile.instagram ? `📷 @${profile.instagram}` : '',
@@ -204,9 +216,14 @@ export default function Comprovante() {
               ) : (
                 <>
                   <Line label={totalLabel} value={formatBRL(paid)} strong />
-                  <Line label="Forma de pagamento" value={method ? paymentLabels[method] : '—'} />
+                  {paid > 0 ? (
+                    <Line label="Forma de pagamento" value={method ? paymentLabels[method] : '—'} />
+                  ) : null}
                 </>
               )}
+              {balanceLines.map((l) => (
+                <Line key={l.label} label={l.label} value={l.value} />
+              ))}
             </View>
           ) : null}
 
