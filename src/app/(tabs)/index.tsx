@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { CalendarHeader, type CalendarMode } from '@/components/agenda/calendar-header';
@@ -65,26 +65,35 @@ export default function AgendaScreen() {
     preloadAppointmentRoutes();
   }, []);
 
-  const clientsById = new Map(clients.map((c) => [c.id, c]));
+  // Contas do calendário: só refeitas quando os dados mudam (não a cada toque em outro dia)
+  const clientsById = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
 
-  const counts = new Map<string, number>();
-  for (const a of appointments) {
-    if (a.status === 'cancelado') continue;
-    const k = new Date(a.startsAt).toDateString();
-    counts.set(k, (counts.get(k) ?? 0) + 1);
-  }
-  const blockedDays = new Set<string>();
-  for (const b of blocks) {
-    if (!b.allDay) continue;
-    for (let d = startOfDay(new Date(b.startsAt)); d < new Date(b.endsAt); d = new Date(d.getTime() + 86_400_000)) {
-      blockedDays.add(d.toDateString());
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of appointments) {
+      if (a.status === 'cancelado') continue;
+      const k = new Date(a.startsAt).toDateString();
+      m.set(k, (m.get(k) ?? 0) + 1);
     }
-  }
-  // Dias da semana fechados (ex: domingo) também aparecem riscados no calendário
-  for (let i = -45; i <= 90; i++) {
-    const d = addDays(startOfDay(new Date()), i);
-    if (!hoursForDay(d, businessHours).isOpen) blockedDays.add(d.toDateString());
-  }
+    return m;
+  }, [appointments]);
+  const today = new Date().toDateString();
+  const blockedDays = useMemo(() => {
+    const set = new Set<string>();
+    for (const b of blocks) {
+      if (!b.allDay) continue;
+      for (let d = startOfDay(new Date(b.startsAt)); d < new Date(b.endsAt); d = new Date(d.getTime() + 86_400_000)) {
+        set.add(d.toDateString());
+      }
+    }
+    // Dias da semana fechados (ex: domingo) também aparecem riscados no calendário
+    for (let i = -45; i <= 90; i++) {
+      const d = addDays(startOfDay(new Date()), i);
+      if (!hoursForDay(d, businessHours).isOpen) set.add(d.toDateString());
+    }
+    return set;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today: refaz quando o dia vira
+  }, [blocks, businessHours, today]);
 
   // Tudo o que ocupa este dia, inclusive o que começou na véspera e passa da meia-noite (BUG-016)
   const dayStartMs = selected.getTime();

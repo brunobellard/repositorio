@@ -31,21 +31,54 @@ function storageKey(): Promise<AESEncryptionKey> {
   return keyPromise;
 }
 
-// UTF-8 <-> bytes sem depender de TextEncoder/TextDecoder no aparelho
+// UTF-8 <-> bytes sem depender de TextEncoder/TextDecoder no aparelho.
+// Rápido de propósito: a cópia local inteira passa por aqui a cada alteração. A versão antiga
+// (letra por letra, com push num array) travava a tela por instantes em contas grandes.
 export function utf8Encode(s: string): Uint8Array {
-  const out: number[] = [];
-  for (const ch of s) {
-    const c = ch.codePointAt(0)!;
-    if (c < 0x80) out.push(c);
-    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
-    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  const out = new Uint8Array(s.length * 3); // pior caso: 3 bytes por unidade UTF-16
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    let c = s.charCodeAt(i);
+    if (c < 0x80) {
+      out[n++] = c;
+      continue;
+    }
+    if (c < 0x800) {
+      out[n++] = 0xc0 | (c >> 6);
+      out[n++] = 0x80 | (c & 63);
+      continue;
+    }
+    // Par de surrogates (emoji etc.): junta num só código de 4 bytes
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      const d = s.charCodeAt(i + 1);
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00);
+        i++;
+        out[n++] = 0xf0 | (c >> 18);
+        out[n++] = 0x80 | ((c >> 12) & 63);
+        out[n++] = 0x80 | ((c >> 6) & 63);
+        out[n++] = 0x80 | (c & 63);
+        continue;
+      }
+    }
+    out[n++] = 0xe0 | (c >> 12);
+    out[n++] = 0x80 | ((c >> 6) & 63);
+    out[n++] = 0x80 | (c & 63);
   }
-  return Uint8Array.from(out);
+  return out.slice(0, n);
 }
 
 export function utf8Decode(b: Uint8Array): string {
-  let s = '';
+  const CHUNK = 8192;
+  const parts: string[] = [];
+  let units: number[] = [];
+  const pushUnit = (u: number) => {
+    units.push(u);
+    if (units.length >= CHUNK) {
+      parts.push(String.fromCharCode.apply(null, units));
+      units = [];
+    }
+  };
   for (let i = 0; i < b.length; ) {
     const x = b[i];
     let c: number;
@@ -53,9 +86,14 @@ export function utf8Decode(b: Uint8Array): string {
     else if (x < 0xe0) c = ((b[i++] & 31) << 6) | (b[i++] & 63);
     else if (x < 0xf0) c = ((b[i++] & 15) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63);
     else c = ((b[i++] & 7) << 18) | ((b[i++] & 63) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63);
-    s += String.fromCodePoint(c);
+    if (c >= 0x10000) {
+      c -= 0x10000;
+      pushUnit(0xd800 + (c >> 10));
+      pushUnit(0xdc00 + (c & 0x3ff));
+    } else pushUnit(c);
   }
-  return s;
+  if (units.length) parts.push(String.fromCharCode.apply(null, units));
+  return parts.join('');
 }
 
 async function encrypt(value: string): Promise<string> {

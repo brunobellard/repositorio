@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { DefaultTheme, router, Stack, ThemeProvider, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, type ColorValue, Platform, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -20,12 +20,19 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { registerForPushAsync, useNotificationNavigation } from '@/services/notifications';
 import { useConfirmReminders } from '@/services/confirm-reminders';
 import { useReminderSettings } from '@/lib/confirmations';
-import { TelemetryService } from '@/services/telemetry';
+import { TelemetryService, wrapRouteErrorBoundary } from '@/services/telemetry';
+import { AppErrorFallback } from '@/components/error-fallback';
 import { colors } from '@/theme/colors';
 
 SplashScreen.preventAutoHideAsync();
 // Sentry (erros e desempenho) o quanto antes; sem EXPO_PUBLIC_SENTRY_DSN não faz nada
 TelemetryService.init();
+
+/**
+ * Tela de erro de todo o app: uma tela que quebrar (erro de programação) mostra "Algo deu errado ·
+ * Tentar de novo" em vez de tela branca, e o erro vai para o Sentry com a rota.
+ */
+export const ErrorBoundary = wrapRouteErrorBoundary(AppErrorFallback);
 
 /** Rotas abertas a qualquer pessoa, com ou sem login */
 const PUBLIC_ROUTES = ['agendar', 'confirmar', 'termos', 'privacidade', 'excluir-conta', 'redefinir-senha', 'confirmar-email', '+not-found', '_sitemap'];
@@ -65,11 +72,20 @@ const STACK_OPTIONS = {
   ...(Platform.OS === 'web' ? { headerLeft: WebBackButton } : null),
 };
 
+/** Depois deste tempo carregando, avisa que a conexão está lenta (a carga tem prazo e termina sozinha) */
+const SLOW_LOADING_MS = 8_000;
+
 function Loading({ text }: { text?: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_LOADING_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const hint = slow ? 'A conexão está lenta. Continuamos tentando…' : text;
   return (
-    <View className="flex-1 items-center justify-center bg-bg">
+    <View className="flex-1 items-center justify-center bg-bg px-8">
       <ActivityIndicator color={colors.primary} />
-      {text ? <Text className="mt-3 text-[13px] text-muted">{text}</Text> : null}
+      {hint ? <Text className="mt-3 text-center text-[13px] text-muted">{hint}</Text> : null}
     </View>
   );
 }

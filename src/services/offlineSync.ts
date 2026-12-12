@@ -11,6 +11,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 
 import { secureStorage } from '@/lib/secure-storage';
+import { withTimeout } from '@/lib/with-timeout';
 import type {
   Appointment,
   BusinessHours,
@@ -34,7 +35,8 @@ const isOnlineState = (s: NetInfoState) => s.isConnected !== false && s.isIntern
 
 export async function isOnline(): Promise<boolean> {
   try {
-    return isOnlineState(await NetInfo.fetch());
+    // Prazo curto: a checagem de rede nunca deve segurar a abertura do app
+    return isOnlineState(await withTimeout(NetInfo.fetch(), 3_000));
   } catch {
     return true; // na dúvida, tenta a internet (o Supabase dirá se falhou)
   }

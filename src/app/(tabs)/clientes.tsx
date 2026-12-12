@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { ExportClientsSheet } from '@/components/export-sheets';
@@ -13,7 +13,7 @@ import { notify } from '@/lib/confirm';
 import { formatDateShort, MONTHS } from '@/lib/dates';
 import { formatPhone, normalize } from '@/lib/format';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
-import { birthdaysThisMonth, clientsToRecall, fillClientMessage, templateFor } from '@/lib/recall';
+import { birthdaysThisMonth, clientsToRecall, fillClientMessage, lastVisitByClient, templateFor } from '@/lib/recall';
 import { whatsappProvider } from '@/services/messaging';
 import { colors } from '@/theme/colors';
 import type { Client } from '@/types';
@@ -55,7 +55,7 @@ function WhatsAppButton({ onPress, disabled }: { onPress: () => void; disabled?:
 export default function ClientesScreen() {
   const { clients: allClients, appointments, clientHistory, profile, templates, loading, refresh } = useStore();
   // Clientes removidas (só histórico) não aparecem na lista, na contagem nem no retorno
-  const clients = allClients.filter((c) => !c.removed);
+  const clients = useMemo(() => allClients.filter((c) => !c.removed), [allClients]);
   const access = usePlanAccess();
   const { refreshing, onRefresh } = usePullToRefresh(refresh);
   const refreshControl = (
@@ -76,20 +76,31 @@ export default function ClientesScreen() {
   );
 
   const now = new Date();
-  const recall = clientsToRecall(clients, appointments, profile.recallDays, now, clientHistory);
-  const birthdays = birthdaysThisMonth(clients, now);
+  // Contas que só mudam com os dados (ou com o dia): não refaz a cada letra digitada na busca
+  const today = now.toDateString();
+  const recall = useMemo(
+    () => clientsToRecall(clients, appointments, profile.recallDays, new Date(), clientHistory),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today: recalcula quando o dia vira
+    [clients, appointments, profile.recallDays, clientHistory, today],
+  );
+  const birthdays = useMemo(
+    () => birthdaysThisMonth(clients, new Date()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today: recalcula quando o dia vira
+    [clients, today],
+  );
 
   const q = normalize(query.trim());
   const digits = query.replace(/\D/g, '');
   const matches = (c: Client) =>
     !q || normalize(c.name).includes(q) || (!!digits && !!c.whatsapp?.includes(digits));
 
-  const nowIso = now.toISOString();
-  function lastVisit(clientId: string) {
-    return appointments
-      .filter((a) => a.clientId === clientId && a.status === 'concluido' && a.startsAt < nowIso)
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0]?.startsAt;
-  }
+  // Uma passada pelos atendimentos (antes: uma varredura completa por cliente da lista)
+  const lastVisits = useMemo(
+    () => lastVisitByClient(appointments, new Date().toISOString()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today: recalcula quando o dia vira
+    [appointments, today],
+  );
+  const lastVisit = (clientId: string) => lastVisits.get(clientId);
 
   async function sendWhatsApp(client: Client, text: string) {
     if (!client.whatsapp) return notify('Cliente sem WhatsApp', 'Cadastre o número na ficha da cliente.');

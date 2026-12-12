@@ -9,6 +9,7 @@ import { PLANS, planRank, yearlySavings, type BillingCycle, type PlanTier } from
 import { useAuth } from '@/data/auth';
 import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { storeErrorMessage } from '@/lib/billing-errors';
 import { notify } from '@/lib/confirm';
 import { formatBRL } from '@/lib/format';
 import { billingProvider } from '@/services/billing';
@@ -36,7 +37,7 @@ export default function Assinatura() {
         notify('Assinatura confirmada', `Obrigado! O plano ${PLANS[tier].name} já está ativo.`, 'success');
       }
     } catch (e) {
-      notify('Não foi possível concluir a assinatura', e instanceof Error ? e.message : undefined);
+      notify('Não foi possível concluir a assinatura', storeErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -54,7 +55,7 @@ export default function Assinatura() {
         found ? 'success' : 'info',
       );
     } catch (e) {
-      notify('Não foi possível restaurar', e instanceof Error ? e.message : undefined);
+      notify('Não foi possível restaurar', storeErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -65,7 +66,7 @@ export default function Assinatura() {
     try {
       await billingProvider.manageSubscription(session.user.id);
     } catch (e) {
-      notify('Não foi possível abrir a Play Store', e instanceof Error ? e.message : undefined);
+      notify('Não foi possível abrir a Play Store', storeErrorMessage(e));
     }
   }
 

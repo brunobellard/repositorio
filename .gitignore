@@ -48,3 +48,8 @@ supabase/.temp/
 
 # Playwright MCP (capturas de tela e logs locais)
 .playwright-mcp/
+
+# Playwright: login salvo para os testes de caos (contém o token da sessão) e relatórios
+e2e/.auth/
+playwright-report/
+test-results/

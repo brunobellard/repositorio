@@ -1,0 +1,110 @@
+# CT-E2E-04 Caos no app logado: navegação repetitiva, segundo plano e volta, formulários
+# preenchidos rápido e modo avião. Nada é salvo: os formulários são preenchidos e descartados.
+# Mesmo jeito de rodar dos outros roteiros (Expo Go + APP_URL; entra com QA_EMAIL/QA_PASSWORD se preciso).
+appId: host.exp.exponent
+name: CT-E2E-04 Caos - estabilidade (navegação, segundo plano, formulários, offline)
+tags:
+  - caos
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: ${APP_URL}
+      - extendedWaitUntil:
+          visible: "Entrar|Agenda"
+          timeout: 90000
+- runFlow:
+    when:
+      visible: "Entrar"
+    file: 01-login.yaml
+- extendedWaitUntil:
+    visible: "Agenda"
+    timeout: 60000
+
+# 1) Navegação repetitiva entre as abas (40 toques)
+- repeat:
+    times: 10
+    commands:
+      - tapOn: "Clientes"
+      - tapOn: "Financeiro"
+      - tapOn: "Ajustes"
+      - tapOn: "Agenda"
+- assertVisible: "Agenda"
+
+# 2) Segundo plano e volta, várias vezes (menos de 1 min: a digital não é pedida de novo)
+- repeat:
+    times: 5
+    commands:
+      - pressKey: home
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Agenda"
+          timeout: 20000
+
+# 3) Formulário de nova cliente preenchido rápido e apagado, sem salvar
+- tapOn: "Clientes"
+- tapOn: "Nova cliente"
+- extendedWaitUntil:
+    visible: "Nome completo"
+    timeout: 15000
+- repeat:
+    times: 5
+    commands:
+      - tapOn: "Ex: Maria Silva"
+      - inputText: "Teste Caos Maestro"
+      - eraseText: 30
+      - tapOn: "(11) 90000-0000"
+      - inputText: "11999990000"
+      - eraseText: 20
+- hideKeyboard
+- back
+- extendedWaitUntil:
+    visible: "Buscar por nome ou telefone"
+    timeout: 15000
+
+# 4) Busca digitada rápido
+- tapOn: "Buscar por nome ou telefone"
+- repeat:
+    times: 5
+    commands:
+      - inputText: "ana 1199"
+      - eraseText: 10
+- hideKeyboard
+
+# 5) "Novo agendamento" tocado várias vezes seguidas: uma janela só, e voltar sem salvar
+- tapOn: "Agenda"
+- repeat:
+    times: 3
+    commands:
+      - tapOn: "Novo agendamento"
+- extendedWaitUntil:
+    visible: "Novo agendamento"
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible: "Agenda"
+    timeout: 15000
+
+# 6) Modo avião (Android): o app continua navegando com a cópia local e volta ao normal.
+#    No Expo Go a ligação com o computador (Metro) cai junto; o app já carregado segue funcionando.
+- setAirplaneMode: enabled
+- repeat:
+    times: 3
+    commands:
+      - tapOn: "Clientes"
+      - tapOn: "Agenda"
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Agenda"
+    timeout: 20000
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Agenda"
+    timeout: 30000
+
+# Nenhuma tela de erro apareceu no caminho
+- assertNotVisible: "Algo deu errado nesta tela"
+- takeScreenshot: ct-e2e-04-fim

@@ -37,12 +37,16 @@ export async function getBiometricSupport(): Promise<BiometricSupport> {
 
 export async function authenticate(promptMessage = 'Desbloquear o Bellaflow'): Promise<boolean> {
   if (Platform.OS === 'web') return false;
-  const result = await LocalAuthentication.authenticateAsync({
-    promptMessage,
-    cancelLabel: 'Cancelar',
-    fallbackLabel: 'Usar código do aparelho',
-  });
-  return result.success;
+  try {
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage,
+      cancelLabel: 'Cancelar',
+      fallbackLabel: 'Usar código do aparelho',
+    });
+    return result.success;
+  } catch {
+    return false; // leitor com erro: a tela de bloqueio mostra a falha e oferece entrar com a senha
+  }
 }
 
 export async function isBiometricEnabled(): Promise<boolean> {

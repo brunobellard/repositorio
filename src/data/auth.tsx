@@ -7,7 +7,12 @@ import { resetAnalytics } from '@/lib/analytics';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { clearThemeCache } from '@/lib/theme-cache';
 import { webBaseUrl } from '@/lib/web';
+import { TimeoutError, withTimeout } from '@/lib/with-timeout';
 import { clearOfflineData, isNetworkError } from '@/services/offlineSync';
+import { TelemetryService } from '@/services/telemetry';
+
+/** Prazo para ler (e, se vencida, renovar) a sessão ao abrir o app */
+const SESSION_TIMEOUT_MS = 20_000;
 
 interface Auth {
   session: Session | null;
@@ -47,25 +52,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data, error }) => {
-      let s = data.session;
-      // Abriu sem internet com o token vencido: o Supabase não consegue renová-lo e devolve
-      // "sem sessão", e o app caía no login (sem dar para entrar, por estar offline).
-      // A sessão continua guardada no aparelho: usa ela para abrir com os dados salvos.
-      // Quando a internet voltar, o token é renovado sozinho; se a conta tiver saído de
-      // verdade, o Supabase avisa (SIGNED_OUT) e o app volta para o login.
-      if (!s && error && (error.name === 'AuthRetryableFetchError' || isNetworkError(error))) {
+    let alive = true;
+    (async () => {
+      let s: Session | null = null;
+      try {
+        // Prazo: com internet muito ruim a renovação do login pode demorar minutos, e a tela de
+        // abertura não saía. Passou do prazo, abre com a sessão guardada (como no caso offline).
+        const { data, error } = await withTimeout(supabase.auth.getSession(), SESSION_TIMEOUT_MS);
+        s = data.session;
+        // Abriu sem internet com o token vencido: o Supabase não consegue renová-lo e devolve
+        // "sem sessão", e o app caía no login (sem dar para entrar, por estar offline).
+        // A sessão continua guardada no aparelho: usa ela para abrir com os dados salvos.
+        // Quando a internet voltar, o token é renovado sozinho; se a conta tiver saído de
+        // verdade, o Supabase avisa (SIGNED_OUT) e o app volta para o login.
+        if (!s && error && (error.name === 'AuthRetryableFetchError' || isNetworkError(error))) {
+          s = await storedSession();
+        }
+      } catch (e) {
+        // Demorou demais ou erro inesperado: nunca deixa o app preso na tela de abertura
         s = await storedSession();
+        if (!(e instanceof TimeoutError)) TelemetryService.captureError(e, { where: 'auth_get_session' });
       }
+      if (!alive) return;
       setSession(s);
       setLoading(false);
-    });
+    })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       // A sessão inicial já é tratada acima (inclusive o caso offline, que aqui viria vazio)
       if (event === 'INITIAL_SESSION') return;
       setSession(s);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      alive = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const auth: Auth = {

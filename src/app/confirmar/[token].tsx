@@ -8,12 +8,14 @@ import { vars } from 'nativewind';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Text, View } from 'react-native';
 
+import { ConnectionError } from '@/components/connection-error';
 import { Button } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
 import { MONTHS } from '@/lib/dates';
 import { initials, onlyDigits } from '@/lib/format';
 import { formatAddress, WEEKDAYS_LONG } from '@/lib/hours';
 import { supabase } from '@/lib/supabase';
+import { isNetworkError } from '@/services/offlineSync';
 import { DEFAULT_TIMEZONE, minutesLabel, zonedParts } from '@/lib/timezone';
 import { colors } from '@/theme/colors';
 import { DEFAULT_THEME_COLOR, deriveTheme, themeVars } from '@/theme/palette';
@@ -57,6 +59,9 @@ export default function ConfirmarHorario() {
 function ConfirmarConteudo({ token }: { token?: string }) {
   const [appt, setAppt] = useState<PublicAppointment | null>(null);
   const [notFound, setNotFound] = useState(false);
+  // Sem internet: mostra "sem conexão" com "Tentar de novo" (não "link não encontrado")
+  const [offline, setOffline] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<'confirmar' | 'cancelar' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // Hora em que a página abriu (o banco confere de novo ao responder)
@@ -71,14 +76,25 @@ function ConfirmarConteudo({ token }: { token?: string }) {
       }
       const { data, error } = await supabase.rpc('public_appointment', { p_token: token });
       if (cancelled) return;
-      if (error || !data) setNotFound(true);
+      if (error && isNetworkError(error)) setOffline(true);
+      else if (error || !data) setNotFound(true);
       else setAppt(data as PublicAppointment);
     })();
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, attempt]);
 
+  if (offline) {
+    return (
+      <ConnectionError
+        onRetry={() => {
+          setOffline(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (notFound) {
     return (
       <View className="flex-1 items-center justify-center bg-bg px-8">

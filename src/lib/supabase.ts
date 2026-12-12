@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { secureStorage } from '@/lib/secure-storage';
+import { fetchWithTimeout, FUNCTIONS_TIMEOUT_MS, SUPABASE_TIMEOUT_MS } from '@/lib/with-timeout';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -11,6 +12,14 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const isSupabaseConfigured = !!url && !!key;
 
 export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing-key', {
+  // Limite de tempo em tudo (banco, login e funções): com internet ruim a chamada desiste e o app
+  // mostra "sem conexão", em vez de ficar girando. O supabase-js não tem limite por padrão.
+  global: {
+    fetch: fetchWithTimeout(
+      (...args) => fetch(...args),
+      (u) => (u.includes('/functions/v1/') ? FUNCTIONS_TIMEOUT_MS : SUPABASE_TIMEOUT_MS),
+    ),
+  },
   auth: {
     // No navegador (incluindo a renderização no servidor) o padrão do supabase-js já resolve.
     // No celular, o login fica criptografado (chave no Keychain/Keystore).
@@ -32,7 +41,7 @@ if (Platform.OS !== 'web') {
 /** Mensagem amigável para erros comuns do Supabase/Postgres. */
 export function friendlyError(error: { code?: string; message?: string } | null | undefined): string {
   if (!error) return 'Erro desconhecido';
-  if (/network request failed|failed to fetch|fetch failed|networkerror|load failed/i.test(error.message ?? '')) {
+  if (/network request failed|failed to fetch|fetch failed|networkerror|load failed|timed? ?out/i.test(error.message ?? '')) {
     return 'Sem conexão com a internet. Tente de novo quando a conexão voltar.';
   }
   switch (error.code) {

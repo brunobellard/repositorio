@@ -108,3 +108,17 @@ export function fillClientMessage(
   };
   return body.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? vars[k] : m));
 }
+
+/**
+ * Última visita (atendimento concluído antes de `nowIso`) de cada cliente, numa só passada.
+ * A lista de Clientes antes procurava em todos os atendimentos para cada linha, a cada letra digitada.
+ */
+export function lastVisitByClient(appointments: Appointment[], nowIso: string): Map<string, string> {
+  const last = new Map<string, string>();
+  for (const a of appointments) {
+    if (a.status !== 'concluido' || a.startsAt >= nowIso) continue;
+    const prev = last.get(a.clientId);
+    if (!prev || a.startsAt > prev) last.set(a.clientId, a.startsAt);
+  }
+  return last;
+}

@@ -1,7 +1,7 @@
 // Estado do app sincronizado com o Supabase.
 // As telas usam useStore(); cada ação grava no banco e atualiza a tela.
 import { useSegments } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { openUpgrade } from '@/lib/upgrade';
 import { effectivePlan, LIMIT_TO_FEATURE, planHas, PLANS } from '@/constants/plans';
@@ -605,9 +605,24 @@ const isAuthTokenError = (e: { code?: string }) => e.code === 'PGRST301' || e.co
  */
 const EMAIL_LINK_ROUTES = ['confirmar-email', 'redefinir-senha'];
 
+/**
+ * Lê a rota só para saber se é página de link do e-mail. Fica separado de propósito: a rota muda a
+ * cada navegação e, quando a leitura ficava dentro do provedor, toda navegação redesenhava todas as
+ * telas abertas (Agenda, Clientes, Financeiro…). Agora o provedor só redesenha quando o valor muda.
+ */
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
   const onEmailLinkPage = EMAIL_LINK_ROUTES.includes(useSegments()[0] ?? '');
+  return <StoreProviderInner onEmailLinkPage={onEmailLinkPage}>{children}</StoreProviderInner>;
+}
+
+const StoreProviderInner = memo(function StoreProviderInner({
+  children,
+  onEmailLinkPage,
+}: {
+  children: ReactNode;
+  onEmailLinkPage: boolean;
+}) {
+  const { session } = useAuth();
   const userId = onEmailLinkPage ? undefined : session?.user.id;
 
   // Carregando enquanto os dados do usuário logado ainda não chegaram
@@ -904,10 +919,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setLoadedFor(userId); // tela pronta com os dados do aparelho
       }
       let loaded = false;
-      if (await isOnline()) {
-        await ensureDefaults(userId);
-        await flushOutbox();
-        loaded = await reload();
+      try {
+        if (await isOnline()) {
+          await ensureDefaults(userId);
+          await flushOutbox();
+          loaded = await reload();
+        }
+      } catch (e) {
+        // Erro inesperado na primeira carga: segue para o "Tentar de novo" (sem cópia) ou para
+        // o cache, em vez de deixar a tela no carregando para sempre
+        TelemetryService.captureError(e, { where: 'store_first_load' });
       }
       if (cancelled) return;
       setTriedFor(userId);
@@ -963,8 +984,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     return onReconnect(async () => {
-      await flushOutbox();
-      await reload();
+      try {
+        await flushOutbox();
+        await reload();
+      } catch (e) {
+        TelemetryService.captureError(e, { where: 'store_reconnect' });
+      }
     });
   }, [userId, reload, flushOutbox]);
 
@@ -2091,7 +2116,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
-}
+});
 
 export function useStore(): Store {
   const s = useContext(StoreContext);

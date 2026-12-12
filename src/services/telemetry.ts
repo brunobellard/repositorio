@@ -1,7 +1,10 @@
 // TelemetryService: um só lugar para o Sentry (erros e desempenho) e o PostHog (analytics de produto).
 //
 // Regras:
-// - Expõe só 4 métodos: init, identifyUser, trackEvent e captureError.
+// - Expõe só 4 métodos: init, identifyUser, trackEvent e captureError (mais wrapRouteErrorBoundary,
+//   para a tela de erro das rotas).
+// - Sentry e PostHog ligados: cada erro no Sentry leva a etiqueta posthog_session_id (a sessão do
+//   PostHog em que aconteceu) e, com login, o PostHog recebe o evento app_error com o sentry_event_id.
 // - Nunca lança erro e nunca trava a tela: cada chamada fica num try/catch e o envio é em segundo plano.
 // - Sem as variáveis de ambiente, não faz nada (o app segue igual, só sem telemetria).
 // - Nada de dados sensíveis: e-mail, CPF/CNPJ, telefone, senha, nomes, endereços e anotações são
@@ -14,6 +17,7 @@
 //   EXPO_PUBLIC_SENTRY_DSN, EXPO_PUBLIC_POSTHOG_KEY e, opcional, EXPO_PUBLIC_POSTHOG_HOST.
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
+import type { ComponentType } from 'react';
 import { Platform } from 'react-native';
 import PostHog from 'posthog-react-native';
 
@@ -58,6 +62,26 @@ export interface ErrorContext {
   [key: string]: string | number | boolean | null | undefined;
 }
 
+/** Sessão do PostHog em andamento (só com login), para ligar o erro do Sentry à gravação de uso. */
+function posthogSessionId(): string | null {
+  try {
+    if (!identifiedAs || !posthog) return null;
+    const id = posthog.getSessionId();
+    return id ? String(id).slice(0, 64) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Depois da limpeza (scrubEvent): acrescenta a sessão do PostHog. Entra depois da limpeza porque
+ * o id é aleatório (não é dado pessoal) e a limpeza poderia mascarar trechos com muitos dígitos.
+ */
+export function withPostHogLink<T extends { tags?: Record<string, unknown> }>(event: T, sessionId: string | null): T {
+  if (sessionId) event.tags = { ...event.tags, posthog_session_id: sessionId };
+  return event;
+}
+
 /** PostHog é criado só quando há login (ver identifyUser). */
 function getPostHog(): PostHog | null {
   if (posthog || !POSTHOG_KEY) return posthog;
@@ -99,8 +123,11 @@ export const TelemetryService = {
         attachViewHierarchy: false,
         maxBreadcrumbs: 50,
         initialScope: { tags: { platform } },
+        // Travamentos: ANR do Android e App Hang do iPhone já vêm ligados por padrão no SDK 8.
+        // Nome da tela nos relatórios de desempenho e nos erros (lê o roteador do Expo Router sozinho)
+        integrations: platform === 'web' ? [] : [Sentry.expoRouterIntegration()],
         beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb),
-        beforeSend: (event) => scrubEvent(event),
+        beforeSend: (event) => withPostHogLink(scrubEvent(event), posthogSessionId()),
         beforeSendTransaction: (event) => scrubEvent(event),
       });
       sentryOn = true;
@@ -154,13 +181,32 @@ export const TelemetryService = {
     try {
       if (!sentryOn) return;
       const { where, ...extra } = context ?? { where: 'unknown' };
-      Sentry.captureException(toError(error), {
+      const cleanWhere = scrubText(where).slice(0, 40);
+      const eventId = Sentry.captureException(toError(error), {
         level: 'error',
-        tags: { where: scrubText(where).slice(0, 40), handled: 'yes' },
+        tags: { where: cleanWhere, handled: 'yes' },
         extra: safeProps(extra),
       });
+      // Do lado do PostHog: o erro aparece na linha do tempo da pessoa, com o id para abrir no Sentry
+      if (identifiedAs && posthog && eventId) {
+        posthog.capture('app_error', { where: cleanWhere, sentry_event_id: eventId });
+      }
     } catch {
       // ignora
     }
   },
 };
+
+/**
+ * Tela de erro das rotas (export ErrorBoundary do _layout) que também manda o erro ao Sentry,
+ * com a rota em que aconteceu. Sem Sentry configurado, só mostra a tela.
+ */
+export function wrapRouteErrorBoundary<P extends { error: Error; retry: () => Promise<void> }>(
+  Fallback: ComponentType<P>,
+): ComponentType<P> {
+  try {
+    return Sentry.wrapExpoRouterErrorBoundary(Fallback);
+  } catch {
+    return Fallback;
+  }
+}

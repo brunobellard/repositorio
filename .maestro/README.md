@@ -47,6 +47,12 @@ Os roteiros:
   Depende do serviço "QA Manicure" ativo, da terça-feira aberta no expediente e do plano **Pro** da conta de teste
   (no Free, com 10 clientes, o app mostra "Mais de 10 clientes" e o roteiro para).
 - `03-login-invalido.yaml` (CT-E2E-03): senha errada mostra "E-mail ou senha incorretos.".
+- `04-caos-estabilidade.yaml` (CT-E2E-04): teste de caos. Troca de abas 40 vezes, manda o app para o segundo
+  plano e volta 5 vezes, preenche e apaga o formulário de nova cliente rápido (sem salvar), digita na busca,
+  toca "Novo agendamento" várias vezes e liga/desliga o **modo avião**. Não cria nem apaga dados.
+- `build-instalado/abrir-em-modo-aviao.yaml` (CT-E2E-05): abre o app já em modo avião. Só para o app
+  **instalado** (build do EAS), já logado: no Expo Go o código vem do computador e não abre sem rede.
+  Não roda com `maestro test .maestro`; rode à parte: `maestro test .maestro/build-instalado`.
 
 Depois de rodar, limpe a conta de teste:
 1. Ficha da cliente "QA Maestro" > toque no agendamento de terça (QA Manicure) > **Cancelar atendimento**, no fim da tela.

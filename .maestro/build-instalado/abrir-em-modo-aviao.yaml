@@ -1,0 +1,25 @@
+# CT-E2E-05 Abrir o app já em modo avião (ainda não testado no celular): tem de abrir com a
+# cópia local, sem ficar preso na tela de abertura nem no carregando.
+# Só para o app INSTALADO (build de desenvolvimento ou de teste do EAS), já logado na conta de testes:
+# no Expo Go o código vem do computador e não abre sem rede. Por isso fica fora da pasta principal.
+#   maestro test .maestro/build-instalado
+appId: com.datacoresolutions.bellaflow
+name: CT-E2E-05 Caos - abrir o app em modo avião
+tags:
+  - caos
+  - offline
+---
+- setAirplaneMode: enabled
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Agenda"
+    timeout: 45000
+- assertNotVisible: "Algo deu errado nesta tela"
+- tapOn: "Clientes"
+- assertVisible: "Buscar por nome ou telefone"
+- setAirplaneMode: disabled
+- tapOn: "Agenda"
+- extendedWaitUntil:
+    visible: "Agenda"
+    timeout: 30000

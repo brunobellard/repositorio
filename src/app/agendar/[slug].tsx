@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConnectionError } from '@/components/connection-error';
 import { Button } from '@/components/ui';
 import { trackPublic } from '@/lib/analytics';
 import { TelemetryService } from '@/services/telemetry';
@@ -28,6 +29,7 @@ import { describeDays } from '@/lib/areas';
 import { formatBRL, formatPhone, initials, maskPhone, onlyDigits } from '@/lib/format';
 import { formatAddress, hoursForDay, isWithinHours, WEEKDAYS_LONG } from '@/lib/hours';
 import { supabase } from '@/lib/supabase';
+import { isNetworkError } from '@/services/offlineSync';
 import { DEFAULT_TIMEZONE, minutesLabel, zonedInstant, zonedParts, zonedToday } from '@/lib/timezone';
 import { DEFAULT_THEME_COLOR, deriveTheme, themeVars } from '@/theme/palette';
 import { colors, statusInfo } from '@/theme/colors';
@@ -213,6 +215,9 @@ export default function AgendarOnline() {
 
   const [studio, setStudio] = useState<PublicStudio | null>(null);
   const [notFound, setNotFound] = useState(false);
+  // Sem internet: mostra "sem conexão" com "Tentar de novo" (não "link não encontrado")
+  const [offline, setOffline] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<Busy[]>([]);
   // Não deu para saber os horários ocupados: nenhum horário aparece como livre até carregar
   const [busyFailed, setBusyFailed] = useState(false);
@@ -255,6 +260,10 @@ export default function AgendarOnline() {
     (async () => {
       const { data, error: e } = await supabase.rpc('public_studio', { p_slug: slug });
       if (cancelled) return;
+      if (e && isNetworkError(e)) {
+        setOffline(true);
+        return;
+      }
       if (e || !data) {
         setNotFound(true);
         return;
@@ -269,11 +278,21 @@ export default function AgendarOnline() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, attempt]);
 
   // Título da aba do navegador
   const pageTitle = studio ? `Agendar · ${studio.business_name}` : 'Agendar horário';
 
+  if (offline) {
+    return (
+      <ConnectionError
+        onRetry={() => {
+          setOffline(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (notFound) {
     return (
       <View className="flex-1 items-center justify-center bg-bg px-8">
