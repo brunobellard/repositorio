@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
@@ -15,7 +15,7 @@ import { addDays, formatDateShort, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, maskBRL, onlyDigits } from '@/lib/format';
 import { activeFees, feeFor, packageServicesLabel, scheduledSessions } from '@/lib/packages';
 import { colors, paymentLabels } from '@/theme/colors';
-import type { PaymentMethod } from '@/types';
+import type { ClientPackage, PaymentMethod } from '@/types';
 
 const METHODS: PaymentMethod[] = ['pix', 'credito', 'debito', 'dinheiro'];
 
@@ -31,9 +31,30 @@ const toISODate = (d: Date) =>
 /** Corrige um pacote vendido (nome, sessões, validade e pagamento) ou exclui um vendido por engano. */
 export default function EditarPacote() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { packages, loading } = useStore();
+  const pkg = packages.find((p) => p.id === id);
+  if (!pkg) {
+    return (
+      <View className="flex-1 items-center justify-center bg-bg">
+        {loading ? (
+          // Na web (link direto ou F5) os dados chegam depois de abrir a tela
+          <>
+            <ActivityIndicator color={colors.primary} />
+            <Text className="mt-3 text-muted">Carregando pacote…</Text>
+          </>
+        ) : (
+          <Text className="text-muted">Pacote não encontrado.</Text>
+        )}
+      </View>
+    );
+  }
+  // O formulário só nasce com o pacote carregado, para os campos virem preenchidos
+  return <PackageForm key={pkg.id} pkg={pkg} />;
+}
+
+function PackageForm({ pkg: p }: { pkg: ClientPackage }) {
   const insets = useSafeAreaInsets();
   const {
-    packages,
     appointments,
     clients,
     services,
@@ -44,27 +65,17 @@ export default function EditarPacote() {
     deletePackage,
     setBalanceDueDate,
   } = useStore();
-  const pkg = packages.find((p) => p.id === id);
 
-  const [name, setName] = useState(pkg?.name ?? '');
-  const [sessions, setSessions] = useState(String(pkg?.totalSessions ?? ''));
-  const [expiresAt, setExpiresAt] = useState<string | undefined>(pkg?.expiresAt);
+  const [name, setName] = useState(p.name);
+  const [sessions, setSessions] = useState(String(p.totalSessions));
+  const [expiresAt, setExpiresAt] = useState<string | undefined>(p.expiresAt);
   // Pagamento: valor, forma e dia (a receita no Financeiro acompanha)
-  const [paid, setPaid] = useState(pkg?.totalPaid ?? 0);
-  const [method, setMethod] = useState<PaymentMethod>(pkg?.paymentMethod ?? 'pix');
-  const [paidDay, setPaidDay] = useState(() => startOfDay(new Date(pkg?.paidAt ?? Date.now())));
+  const [paid, setPaid] = useState(p.totalPaid);
+  const [method, setMethod] = useState<PaymentMethod>(p.paymentMethod);
+  const [paidDay, setPaidDay] = useState(() => startOfDay(new Date(p.paidAt)));
   const [saving, setSaving] = useState(false);
   // Parcela com a data prevista sendo trocada
   const [editingDue, setEditingDue] = useState<string | null>(null);
-
-  if (!pkg) {
-    return (
-      <View className="flex-1 items-center justify-center bg-bg">
-        <Text className="text-muted">Pacote não encontrado.</Text>
-      </View>
-    );
-  }
-  const p = pkg;
 
   const client = clients.find((c) => c.id === p.clientId);
   const servicesLabel = packageServicesLabel(p, services);
