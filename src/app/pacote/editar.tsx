@@ -20,6 +20,7 @@ import type { ClientPackage, PaymentMethod } from '@/types';
 const METHODS: PaymentMethod[] = ['pix', 'credito', 'debito', 'dinheiro'];
 
 const VALIDITY = [
+  { days: 30, label: '30 dias' },
   { days: 60, label: '60 dias' },
   { days: 90, label: '90 dias' },
   { days: 180, label: '6 meses' },
