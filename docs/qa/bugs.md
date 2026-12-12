@@ -1132,3 +1132,28 @@ Web de produção (`entry-ee82f587…`), conta de teste, cliente fictícia "QA T
 | 4b | Sessão de pacote que cobre tudo (04/12 16:00) | ✅ "Crédito do pacote − R$ 50,00 · A receber R$ 0,00" e o cartão do pacote | ✅ "QA Manicure · pacote · Descontado do pacote · Pacote 4x QA Manicure · Restam 3 de 4 sessões", sem total | ✅ "🎟️ *Descontado do pacote* "Pacote 4x QA Manicure"" |
 
 Limpeza: conclusões desfeitas, os 5 agendamentos de teste cancelados e o pacote de teste excluído; nenhuma transação nova ficou no Financeiro.
+
+## Regressão: saldo da cliente, crédito, dívida e pagamentos (commit e9685d1) · 12/12/2026
+
+Web de produção (`entry-07ce83d8…`), conta de teste, cliente fictícia "QA Telefone Colado", "QA Manicure" (R$ 50,00). Migração 20261216000000 rodada antes do deploy. Usei 8 atendimentos no passado (07/12 e 09/12, criados com "Registrar depois") e concluí por "Concluir e receber".
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Guardar crédito (recebido R$ 70) | ✅ "Recebeu R$ 20,00 a mais. O que fazer com essa diferença? · Gorjeta / acréscimo · Guardar como crédito"; guardando: "R$ 20,00 ficam de crédito para a próxima vez. R$ 70,00 entra como receita…". Financeiro com R$ 70,00 Pix em 07/12; ficha "R$ 20,00 de crédito" e extrato "Crédito guardado · 07/12 · Atendimento de 07/12 · + R$ 20,00". |
+| 1b | Gorjeta (recebido R$ 60) | ✅ Receita R$ 60,00 e o saldo não muda. |
+| 2 | Usar crédito | ✅ Com crédito, aparece "Usar crédito da cliente · Ela tem R$ X de crédito". Cobrindo tudo (crédito R$ 70): "R$ 50,00 pagos com o crédito; sobram R$ 20,00 · Nada entra no Financeiro" e um botão único "Concluir", sem forma de pagamento; concluído sem receita, extrato "Crédito usado − R$ 50,00". Parcial (R$ 20): "R$ 20,00 pagos com o crédito", R$ 30,00 Pix no Financeiro. |
+| 3 | Fica devendo | ✅ Recebido R$ 30: "Recebeu R$ 30,00 de R$ 50,00; faltam R$ 20,00 · Desconto / Fica devendo"; R$ 30,00 no Financeiro. Recebido R$ 0: "Nada recebido agora dos R$ 50,00", botão "Concluir", nada no Financeiro. Ficha "Deve R$ 70,00"; ao concluir outro atendimento dela aparece "Esta cliente já deve R$ 70,00 de outros atendimentos." |
+| 4 | Detalhe e comprovante | ✅ Detalhe: "Recebido", "Pago com crédito", "Guardado como crédito", "Ficou devendo". Comprovante e texto do WhatsApp: "Pago com crédito: R$ X", "Guardado como crédito: R$ 20,00", "Fica para pagar depois: R$ X". |
+| 5 | "+ Registrar pagamento" | ✅ Valor já vem com o que ela deve (R$ 70,00, "Com este pagamento, o saldo fica zerado."); com R$ 80,00: "Depois do pagamento, ela fica com R$ 10,00 de crédito."; "Registrar" só habilita com a forma de pagamento (a data já vem em "Hoje"); no calendário o futuro fica desabilitado. Com 11/12 + Pix: "Pagamento registrado · R$ 80,00 entrou no Financeiro. Ficou R$ 10,00 de crédito.", receita "Pagamento — QA Telefone Colado" em 11/12, extrato "Pagamento recebido · Recebido fora de um atendimento". A lixeira ("Apagar pagamento? … sai do saldo da cliente e do Financeiro") tira dos dois. "Ver todos (N)" aparece com mais de 4 movimentos. |
+| 6 | Financeiro | ✅ Cartão "A receber de clientes / Créditos de clientes" só com saldo (sumiu no fim, com saldo zerado); toque abre "Saldo das clientes · Quem deve e quem tem crédito…", e a cliente abre a ficha. |
+| 7 | Desfazer | ✅ Voltar para Pendente apaga a receita e o crédito, a dívida e o uso de crédito daquele atendimento; desfazendo todos, o saldo voltou a zero. |
+| 8 | Sem internet | ⏳ Não testável neste navegador: simular `navigator.onLine = false` não basta (o NetInfo da web também testa a conexão de verdade), e o pagamento foi registrado normalmente (apagado em seguida). Testar no celular em modo avião. |
+
+Limpeza: todas as conclusões desfeitas, os pagamentos apagados e os 8 atendimentos cancelados; saldo da cliente vazio e nenhuma transação nova no Financeiro.
+
+Observações (baixa):
+- Comprovante e texto do WhatsApp com crédito cobrindo tudo, ou com dívida de tudo, dizem "Total pago: R$ 0,00" seguido de "Pago com crédito: R$ 50,00" / "Fica para pagar depois: R$ 50,00". Para a cliente, "Total pago R$ 0,00" confunde; sugestão: "Pago com crédito" como linha principal, ou "Nada pago agora" (como o "Sem cobrança" do BUG-028).
+- Desfazer a conclusão de um atendimento que guardou crédito já usado em outro transforma esse uso em dívida (o saldo foi de −R$ 70 para −R$ 90). O resultado faz sentido, mas a pergunta "Desfazer a conclusão?" só fala da receita; sugestão: avisar quando houver crédito guardado ou usado.
+- "Forma de pagamento: Crédito" (cartão de crédito) e "Guardar como crédito" / "Usar crédito da cliente" usam a mesma palavra na mesma tela; sugestão: "Cartão de crédito" ou "Saldo da cliente".
+- A data do "Registrar pagamento" já vem como "Hoje"; ela não chega a ser obrigatória na prática.
+- O histórico da ficha mostra datas sem ano ("19/11"), e sessões de 2027 aparecem antes das de dezembro de 2026, o que parece fora de ordem.
