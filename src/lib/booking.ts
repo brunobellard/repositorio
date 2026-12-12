@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { normalize } from '@/lib/format';
 
 /**
- * Endereço do site publicado (ex: https://agenda-beleza.expo.app).
+ * Endereço do site publicado (ex: https://bellaflow.expo.app).
  * Defina EXPO_PUBLIC_BOOKING_URL no .env.local depois de publicar a versão web.
  */
 export function bookingBaseUrl(): string | null {
