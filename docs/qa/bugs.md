@@ -1329,3 +1329,18 @@ Web de produção (entry-ccf30f2a), conta de teste, cliente "QA Telefone Colado"
 Limpeza: pacote excluído, pagamento de R$ 50 apagado. Conferido no banco: nenhum pacote da cliente, nenhuma transação desde 11/12, saldo vazio.
 
 **Status:** as 3 observações baixas (piscar de "Pacote não encontrado.", tela sem Voltar pelo link e texto do crédito) estão fechadas.
+
+## Reteste: editar cliente, serviço e agendamento pelo link ou com F5 (commit 36b85a9) · 12/12/2026
+Web de produção (entry-3f53c204), conta de teste. Cliente "QA Link Cliente", serviços "QA Link Serviço" / "QA Link Serviço 2" e 2 agendamentos em 21/12 criados pelo REST/RPC, fora da cópia local; cada link aberto logo depois de criar (amostras a cada 100 ms). Celular (EAS Update, Ajustes "Versão 1.0.0 · atualizado em …") não testado.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1a | `/clientes/nova?id=…` | ✅ "Editar cliente · Carregando cliente…" → em ~1 s o formulário com "QA Link Cliente". Ver observação sobre o título no primeiro instante. |
+| 1b | `/ajustes/servico?id=…` | ✅ "Editar serviço · Carregando serviço…" → em ~0,5 s "QA Link Serviço 2", R$ 30,00, 30 min. (O primeiro serviço já tinha chegado à cópia local por uma sincronização e abriu direto preenchido.) |
+| 1c | `/agendamento/novo?editId=…` | ✅ "Editar agendamento · Carregando agendamento…" → em ~0,4 s o formulário com a cliente, 1 serviço · 30 min e R$ 30,00; botão "Salvar alterações". |
+| 2 | Id inválido nas 5 telas | ✅ "Cliente não encontrada.", "Serviço não encontrado.", "Agendamento não encontrado." (editar e detalhe) e "Pacote não encontrado.", todas com "Voltar"; nas 4 em que toquei Voltar (cliente, serviço, editar agendamento, detalhe do agendamento) foi para `/` (o do pacote já tinha sido conferido no 0cadd98). |
+| 3 | Novos sem id | ✅ `/clientes/nova` "Nova cliente" vazia; `/ajustes/servico` "Novo serviço" com R$ 0,00; `/agendamento/novo` "Novo agendamento" com a lista de clientes. |
+
+Limpeza: os 2 agendamentos, os 2 serviços e a cliente de teste apagados pelo REST com a sessão da conta; conferido no banco que nenhum sobrou.
+
+Observação (baixa): no link de editar cliente, a primeira amostra (antes de 100 ms) mostrou o título "Nova cliente", sem formulário, e logo trocou para "Editar cliente · Carregando cliente…". Não dá para salvar nesse instante, então não há risco de duplicar; é só o título do cabeçalho que nasce como "Nova" antes de a tela ler o id. Nas telas de serviço e agendamento o título já nasce "Editar …".
