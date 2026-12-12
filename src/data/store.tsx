@@ -1,5 +1,6 @@
 // Estado do app sincronizado com o Supabase.
 // As telas usam useStore(); cada ação grava no banco e atualiza a tela.
+import { useSegments } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { openUpgrade } from '@/lib/upgrade';
@@ -586,9 +587,17 @@ async function runOp(op: OutboxOp): Promise<{ code?: string; message?: string } 
 /** Erros de token do PostgREST: o banco não aceitou o login guardado */
 const isAuthTokenError = (e: { code?: string }) => e.code === 'PGRST301' || e.code === 'PGRST302' || e.code === 'PGRST303';
 
+/**
+ * Páginas abertas pelos links do e-mail (confirmar cadastro, nova senha). Elas abrem uma sessão
+ * só para validar o link e a encerram em seguida: carregar os dados da conta ali não serve para
+ * nada e, com a saída no meio da carga, o console enchia de 401.
+ */
+const EMAIL_LINK_ROUTES = ['confirmar-email', 'redefinir-senha'];
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
-  const userId = session?.user.id;
+  const onEmailLinkPage = EMAIL_LINK_ROUTES.includes(useSegments()[0] ?? '');
+  const userId = onEmailLinkPage ? undefined : session?.user.id;
 
   // Carregando enquanto os dados do usuário logado ainda não chegaram
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
