@@ -1010,6 +1010,7 @@ export default function NovoAgendamento() {
             <TextInput
               accessibilityLabel="Valor do atendimento"
               value={formatBRL(total)}
+              selectTextOnFocus
               onChangeText={(t) => setAdjustment(Math.round((maskBRL(t).value - baseTotal) * 100) / 100)}
               keyboardType="number-pad"
               className={`rounded-2xl border bg-surface px-4 py-3 text-[17px] font-semibold text-ink ${

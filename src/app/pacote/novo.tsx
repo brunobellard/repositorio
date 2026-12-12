@@ -230,6 +230,7 @@ export default function VenderPacote() {
             <TextInput
               accessibilityLabel="Desconto em reais"
               value={formatBRL(discountValue)}
+              selectTextOnFocus
               onChangeText={(t) => setDiscountValue(maskBRL(t).value)}
               keyboardType="number-pad"
               className="mb-2 ml-1 flex-1 rounded-2xl border border-line bg-surface px-4 py-2.5 text-[17px] font-semibold text-ink"
@@ -276,6 +277,7 @@ export default function VenderPacote() {
             <TextInput
               accessibilityLabel="Valor pago agora"
               value={formatBRL(partPaid)}
+              selectTextOnFocus
               onChangeText={(t) => setPartPaid(maskBRL(t).value)}
               keyboardType="number-pad"
               className={`rounded-2xl border bg-surface px-4 py-3 text-[17px] font-semibold text-ink ${

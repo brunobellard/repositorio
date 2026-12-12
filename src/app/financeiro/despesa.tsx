@@ -42,6 +42,7 @@ export default function NovaDespesa() {
           <Text className="mb-1.5 text-[13px] font-medium text-muted">Valor</Text>
           <TextInput
             value={formatBRL(value)}
+            selectTextOnFocus
             onChangeText={(t) => setValue(maskBRL(t).value)}
             keyboardType="number-pad"
             autoFocus

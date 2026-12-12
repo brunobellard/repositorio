@@ -24,7 +24,7 @@ import { showToast } from '@/components/toast';
 import { track } from '@/lib/analytics';
 import { confirmAction, notify } from '@/lib/confirm';
 import { amountDue, availableCredits, packageCovered } from '@/lib/packages';
-import { clientBalance, dateToDue } from '@/lib/balance';
+import { clientBalance, clientOpenItems, dateToDue } from '@/lib/balance';
 import { formatDateShort, formatDayTitle, formatDuration, formatTime, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, formatPhone, maskBRL } from '@/lib/format';
 import { buildVars, composeEmailHtml, emailProvider, fillTemplate, sendWhatsApp } from '@/services/messaging';
@@ -109,6 +109,12 @@ export default function AgendamentoDetalhe() {
   // Saldo da cliente: crédito disponível (a favor) ou o que ela já deve
   const balance = clientBalance(balanceEntries, appt.clientId);
   const apptBalance = balanceEntries.filter((e) => e.appointmentId === appt.id);
+  // De onde vem o que ela já deve: parcelas de pacote, outros atendimentos ou os dois
+  const priorOpen = balance < 0 ? clientOpenItems(balanceEntries, appt.clientId) : [];
+  const owesPackage = priorOpen.some((i) => i.entry?.kind === 'pacote');
+  const owesOther = priorOpen.some((i) => i.entry?.kind !== 'pacote');
+  const owesFrom =
+    owesPackage && owesOther ? 'de atendimentos e parcelas de pacote' : owesPackage ? 'de parcelas de pacote' : 'de outros atendimentos';
   const creditUsed = useCredit ? Math.min(Math.max(balance, 0), due) : 0;
   const toPay = Math.round((due - creditUsed) * 100) / 100;
   const paidNow = received ?? toPay;
@@ -521,7 +527,7 @@ export default function AgendamentoDetalhe() {
             <View className="mb-3 flex-row items-center rounded-2xl bg-[#FBF3E4] px-3 py-2.5">
               <Ionicons name="alert-circle-outline" size={18} color="#8A6420" />
               <Text className="ml-2 flex-1 text-[13px] text-[#8A6420]">
-                Esta cliente já deve {formatBRL(-balance)} de outros atendimentos.
+                Esta cliente já deve {formatBRL(-balance)} {owesFrom}.
               </Text>
             </View>
           ) : null}
@@ -529,6 +535,7 @@ export default function AgendamentoDetalhe() {
           <TextInput
             accessibilityLabel="Valor recebido"
             value={formatBRL(paidNow)}
+            selectTextOnFocus
             onChangeText={(t) => setReceived(maskBRL(t).value)}
             keyboardType="number-pad"
             className="mt-2 rounded-2xl border border-line bg-surface px-4 py-3 text-[17px] font-semibold text-ink"

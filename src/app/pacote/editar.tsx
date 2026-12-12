@@ -251,6 +251,7 @@ function PackageForm({ pkg: p }: { pkg: ClientPackage }) {
         <TextInput
           accessibilityLabel="Valor pago"
           value={formatBRL(paid)}
+          selectTextOnFocus
           onChangeText={(t) => setPaid(maskBRL(t).value)}
           keyboardType="number-pad"
           className={`rounded-2xl border bg-surface px-4 py-3 text-[17px] font-semibold text-ink ${

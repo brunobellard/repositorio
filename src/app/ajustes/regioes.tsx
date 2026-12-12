@@ -194,6 +194,7 @@ export default function Regioes() {
                   <Text className="mb-1.5 text-[13px] font-medium text-muted">Taxa de deslocamento</Text>
                   <TextInput
                     value={formatBRL(draft.travelFee)}
+                    selectTextOnFocus
                     onChangeText={(t) => setDraft({ ...draft, travelFee: maskBRL(t).value })}
                     keyboardType="number-pad"
                     className="mb-3 rounded-2xl border border-line bg-bg px-4 py-3 text-[17px] font-semibold text-ink"

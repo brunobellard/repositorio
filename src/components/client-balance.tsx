@@ -73,8 +73,24 @@ export function ClientBalance({ clientId }: { clientId: string }) {
     setPaying(true);
   }
 
-  async function save() {
+  function save() {
     if (!amount || !method || saving) return;
+    const extra = Math.round((balance + amount) * 100) / 100;
+    if (extra > 0) {
+      // Valor acima do que ela deve: confirma antes (ex.: dígitos a mais no campo)
+      confirmAction(
+        'Pagamento maior que a dívida',
+        `${balance < 0 ? `${formatBRL(amount)} é mais do que ela deve (${formatBRL(-balance)}).` : 'Ela não deve nada.'} Os ${formatBRL(extra)} a mais ficam como crédito dela. Registrar mesmo assim?`,
+        register,
+        'Registrar',
+      );
+      return;
+    }
+    register();
+  }
+
+  async function register() {
+    if (!method) return;
     setSaving(true);
     const ok = await registerClientPayment(clientId, { amount, paymentMethod: method, paidAt: paymentDateToISO(day) });
     setSaving(false);
@@ -176,6 +192,7 @@ export function ClientBalance({ clientId }: { clientId: string }) {
             <TextInput
               accessibilityLabel="Valor do pagamento"
               value={formatBRL(amount)}
+              selectTextOnFocus
               onChangeText={(t) => setAmount(maskBRL(t).value)}
               keyboardType="number-pad"
               className="mt-2 rounded-2xl border border-line bg-surface px-4 py-3 text-[17px] font-semibold text-ink"

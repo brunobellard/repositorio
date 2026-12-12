@@ -76,6 +76,7 @@ export default function EditarServico() {
           <Text className="mb-1.5 text-[13px] font-medium text-muted">Preço</Text>
           <TextInput
             value={formatBRL(price)}
+            selectTextOnFocus
             onChangeText={(t) => setPrice(maskBRL(t).value)}
             keyboardType="number-pad"
             className="rounded-2xl border border-line bg-surface px-4 py-3 text-[20px] font-semibold text-ink"

@@ -307,6 +307,7 @@ function OnboardingSteps() {
                         <Text className="mb-1 text-[12px] text-muted">Preço</Text>
                         <TextInput
                           value={formatBRL(c.price)}
+                          selectTextOnFocus
                           onChangeText={(t) => updateCustom(i, { price: maskBRL(t).value })}
                           keyboardType="number-pad"
                           className="rounded-xl border border-line bg-bg px-3 py-2.5 text-[15px] text-ink"
