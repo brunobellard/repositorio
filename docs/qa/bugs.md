@@ -672,7 +672,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** o valor digitado substitui o sugerido, ou um valor muito maior que a dívida pede confirmação.
 **Obtido:** o campo vira "R$ 2.300.050,00" e o pagamento é registrado sem aviso: receita de R$ 2,3 milhões no Financeiro e "R$ 2.299.820,00 de crédito" na ficha. (Apagado em seguida pela própria ficha; conferido no banco que não sobrou nada.)
 **Correção sugerida:** selecionar o valor inteiro ao focar o campo (ou começar vazio, com o total como dica/atalho) e pedir confirmação quando o pagamento passar muito do que ela deve.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 5fac0f2, 12/12/2026).
 
 ---
 
@@ -1296,3 +1296,19 @@ Limpeza: pacote excluído pela tela; conferido no banco: pacote apagado, nenhuma
 Observações (baixa):
 - Para o piscar: mostrar "Carregando pacote…" também enquanto a sincronização com o servidor não termina (ou enquanto o id não está na cópia local na primeira busca), e só depois "Pacote não encontrado.".
 - Aberta pelo link, a tela não tem para onde voltar: depois de "Excluir pacote" (ou com id inválido) fica "Pacote não encontrado." sem nenhum botão (nem "Voltar"); só pelo navegador. Vale um botão "Voltar" que leve à ficha da cliente ou aos Clientes.
+
+## Reteste: BUG-030, valor selecionado ao tocar e texto da dívida ao concluir (commit 5fac0f2) · 12/12/2026
+Web de produção (entry-9b109f94), conta de teste, cliente "QA Telefone Colado". Dívida de teste: pacote "QA BUG-030 pacote" vendido pelo RPC com R$ 0 pago e 1 parcela de R$ 100 (11/01). Celular não testado.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Registrar pagamento: tocar uma vez e digitar 5000 | ✅ Campo vem "R$ 100,00"; ao tocar fica todo selecionado (seleção 0–9) e vira "R$ 50,00". |
+| 2a | Pagamento acima da dívida (R$ 150, deve R$ 100) | ✅ Texto no formulário "Depois do pagamento, ela fica com R$ 50,00 de crédito." e, ao Registrar, a confirmação "Pagamento maior que a dívida — R$ 150,00 é mais do que ela deve (R$ 100,00). Os R$ 50,00 a mais ficam como crédito dela. Registrar mesmo assim?". Cancelar: nada gravado, formulário continua aberto. Confirmar: gravado, ficha "R$ 50,00 de crédito". |
+| 2b | Cliente sem dívida (já com R$ 50 de crédito), pagamento de R$ 10 | ✅ Confirmação aparece ("Ela não deve nada…"); cancelado. ⚠️ Texto: "Os R$ 60,00 a mais ficam como crédito dela", mas a mais são R$ 10,00 (R$ 60 é o crédito total depois). Ver observação. |
+| 3 | Selecionar ao tocar nos outros campos | ✅ Conferido com toque real (seleção do início ao fim): valor do atendimento (agendar), valor recebido (concluir), valor da despesa (também ao voltar ao campo), preço do serviço, pago na venda (editar pacote), desconto em reais e valor pago agora (novo pacote). Taxa da região e preços do onboarding: só conferidos no código (`selectTextOnFocus`). Nada foi salvo nessas telas. |
+| 4a | Concluir com dívida só de parcela | ✅ "Esta cliente já deve R$ 100,00 de parcelas de pacote." |
+| 4b | Concluir com dívida de atendimento + parcela | ✅ "Esta cliente já deve R$ 130,00 de atendimentos e parcelas de pacote." |
+
+Limpeza: pagamento de R$ 150 apagado, conclusão desfeita e os 2 atendimentos de 11/12 cancelados, pacote excluído. Conferido no banco: nenhum pacote da cliente, nenhuma transação desde 11/12, saldo vazio, atendimentos cancelados.
+
+Observação (baixa): na confirmação de pagamento para cliente que não deve e já tem crédito, o texto soma o crédito anterior como se fosse "a mais" ("Os R$ 60,00 a mais…" num pagamento de R$ 10,00). Sugestão: "Os R$ 10,00 ficam como crédito dela (ela fica com R$ 60,00 de crédito)."
