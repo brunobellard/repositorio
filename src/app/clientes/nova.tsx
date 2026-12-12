@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { AddressFields } from '@/components/address-fields';
+import { MissingItem } from '@/components/missing-item';
 import { Button, Field } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
@@ -36,6 +37,16 @@ const isoToBirth = (iso?: string) => (iso ? iso.split('-').reverse().join('/') :
 
 /** Cadastro de cliente; com `id`, edita a cliente existente. */
 export default function NovaCliente() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { clients } = useStore();
+  // Edição aberta por link ou F5: espera a cliente chegar (senão viraria um cadastro novo, vazio)
+  if (id && !clients.some((c) => c.id === id)) {
+    return <MissingItem title="Editar cliente" loadingText="Carregando cliente…" missingText="Cliente não encontrada." />;
+  }
+  return <ClientForm key={id ?? 'nova'} />;
+}
+
+function ClientForm() {
   const params = useLocalSearchParams<{ name?: string; id?: string }>();
   const insets = useSafeAreaInsets();
   const { addClient, updateClient, clients, serviceAreas } = useStore();

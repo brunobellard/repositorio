@@ -6,6 +6,7 @@ import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, Text
 
 import { DueDatePicker } from '@/components/payment-date';
 import { SeriesScopeSheet } from '@/components/sheet';
+import { MissingItem } from '@/components/missing-item';
 import { Avatar, Button, Card, Chip, SectionLabel, StatusPill } from '@/components/ui';
 import {
   describeRRule,
@@ -22,7 +23,7 @@ import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { requireFeature } from '@/lib/upgrade';
 import { showToast } from '@/components/toast';
 import { track } from '@/lib/analytics';
-import { closeModal, confirmAction, notify } from '@/lib/confirm';
+import { confirmAction, notify } from '@/lib/confirm';
 import { amountDue, availableCredits, packageCovered } from '@/lib/packages';
 import { clientBalance, clientOpenItems, dateToDue } from '@/lib/balance';
 import { formatDateShort, formatDayTitle, formatDuration, formatTime, isSameDay, startOfDay } from '@/lib/dates';
@@ -51,8 +52,6 @@ export default function AgendamentoDetalhe() {
     closeOpenSeries,
     packages,
     balanceEntries,
-    loading,
-    firstSync,
   } = useStore();
   const access = usePlanAccess();
   const [askPayment, setAskPayment] = useState(false);
@@ -72,23 +71,8 @@ export default function AgendamentoDetalhe() {
   const client = clients.find((c) => c.id === appt?.clientId);
   if (!appt || !client) {
     return (
-      <View className="flex-1 items-center justify-center bg-bg">
-        {loading || firstSync ? (
-          // UX-15: na web os dados chegam 1–2 s depois de abrir o link; antes a tela ficava em branco.
-          // Com a cópia do aparelho já na tela, espera também a busca no servidor (item novo).
-          <>
-            <ActivityIndicator color={colors.primary} />
-            <Text className="mt-3 text-muted">Carregando agendamento…</Text>
-          </>
-        ) : (
-          <>
-            <Text className="text-muted">Agendamento não encontrado.</Text>
-            <View className="mt-4">
-              <Button title="Voltar" variant="secondary" onPress={closeModal} />
-            </View>
-          </>
-        )}
-      </View>
+      // UX-15: na web os dados chegam 1–2 s depois de abrir o link; antes a tela ficava em branco
+      <MissingItem loadingText="Carregando agendamento…" missingText="Agendamento não encontrado." />
     );
   }
 

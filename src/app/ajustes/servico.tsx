@@ -4,6 +4,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
+import { MissingItem } from '@/components/missing-item';
 import { Button, Chip, Field, SectionLabel } from '@/components/ui';
 import { serviceCategories } from '@/data/mock';
 import { useStore } from '@/data/store';
@@ -18,6 +19,16 @@ import { colors } from '@/theme/colors';
 const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180];
 
 export default function EditarServico() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { services } = useStore();
+  // Edição aberta por link ou F5: espera o serviço chegar (senão viraria um serviço novo, vazio)
+  if (id && !services.some((s) => s.id === id)) {
+    return <MissingItem title="Editar serviço" loadingText="Carregando serviço…" missingText="Serviço não encontrado." />;
+  }
+  return <ServiceForm key={id ?? 'novo'} />;
+}
+
+function ServiceForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { services, saveService, deleteService } = useStore();
   const access = usePlanAccess();

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NO_REPEAT, RecurrencePicker } from '@/components/agenda/recurrence-picker';
 import { HeaderKeyboardView } from '@/components/keyboard-view';
+import { MissingItem } from '@/components/missing-item';
 import { SeriesScopeSheet, Sheet, SheetOption } from '@/components/sheet';
 import { AddressFields, findArea } from '@/components/address-fields';
 import { RangeCalendar } from '@/components/range-calendar';
@@ -48,6 +49,22 @@ import type { LocationType, PaymentMethod } from '@/types';
 const METHODS: PaymentMethod[] = ['pix', 'credito', 'debito', 'dinheiro'];
 
 export default function NovoAgendamento() {
+  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  const { appointments } = useStore();
+  // Edição aberta por link ou F5: espera o agendamento chegar (senão viraria um agendamento novo)
+  if (editId && !appointments.some((a) => a.id === editId)) {
+    return (
+      <MissingItem
+        title="Editar agendamento"
+        loadingText="Carregando agendamento…"
+        missingText="Agendamento não encontrado."
+      />
+    );
+  }
+  return <AppointmentForm key={editId ?? 'novo'} />;
+}
+
+function AppointmentForm() {
   const params = useLocalSearchParams<{ date?: string; clientId?: string; fora?: string; editId?: string }>();
   const insets = useSafeAreaInsets();
   const {
