@@ -1282,3 +1282,17 @@ Web de produção (https://bellaflow.expo.app, entry-348f5e1a), conta de teste, 
 Limpeza: pagamento de R$ 50 e o pagamento errado do BUG-030 apagados, pacote excluído, conclusão do atendimento de 11/12 desfeita e atendimento cancelado. Conferido no banco: nenhuma transação desde 11/12, nenhuma acima de R$ 1.000, saldo da cliente vazio.
 
 Observação (baixa): ao concluir um atendimento de cliente que deve só a parcela do pacote, o aviso diz "Esta cliente já deve R$ 200,00 de outros atendimentos" (a dívida é do pacote, não de atendimentos).
+
+## Reteste: tela do pacote aberta pelo link ou com F5 (commit 9081042) · 12/12/2026
+Web de produção (entry-5411275f), conta de teste. Pacote "QA F5 pacote" (3x QA Manicure, R$ 150 Pix) vendido pelo RPC `sell_package_services`, fora da cópia local do app (conferido: não estava no cache). Em seguida, aberto direto `/pacote/editar?id=…` no navegador em que o app já estava aberto.
+
+| Item | Resultado |
+|---|---|
+| Campos preenchidos | ✅ Em ~0,8 s o formulário aparece com nome "QA F5 pacote", 3 sessões e R$ 150,00 pago na venda (o pacote chega à cópia local logo depois). |
+| "Carregando pacote…" | ⚠️ Não aparece: até o pacote chegar a tela mostra "Pacote não encontrado." por ~0,5–0,8 s. O `loading` da store fica falso porque a cópia local já carregou; a busca no servidor que traz o pacote novo corre por trás. Baixa: só um piscar de texto errado. |
+
+Limpeza: pacote excluído pela tela; conferido no banco: pacote apagado, nenhuma transação desde 11/12, saldo da cliente vazio.
+
+Observações (baixa):
+- Para o piscar: mostrar "Carregando pacote…" também enquanto a sincronização com o servidor não termina (ou enquanto o id não está na cópia local na primeira busca), e só depois "Pacote não encontrado.".
+- Aberta pelo link, a tela não tem para onde voltar: depois de "Excluir pacote" (ou com id inválido) fica "Pacote não encontrado." sem nenhum botão (nem "Voltar"); só pelo navegador. Vale um botão "Voltar" que leve à ficha da cliente ou aos Clientes.
