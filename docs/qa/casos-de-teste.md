@@ -19,6 +19,9 @@
 | CT-CON-08 | Abrir sem internet com login vencido | Ficar > 1 h sem abrir; modo avião; abrir | Abre com os dados salvos (não cai no login) | P1 | M | ✅ (celular, 20/11) |
 | CT-CON-09 | Excluir conta | Ajustes > Excluir conta (conta descartável) | Sai do app; login e dados somem (VAL-17/18 = 0) | P1 | M + SQL | ✅ (web, 20/11) |
 | CT-CON-10 | Digital escolhida no login | Ligar "Entrar com digital" > fechar e abrir | Pede a digital só na próxima abertura | P2 | M | ✅ (celular Android, 21/11) |
+| CT-CON-13 | E-mail de nova senha | "Esqueci minha senha" > abrir o link do e-mail > abrir de novo | E-mail "Bellaflow: crie uma nova senha" com link `bellaflow.expo.app/redefinir-senha`; 1ª vez "Crie uma nova senha", 2ª "Link inválido ou expirado" | P1 | M (web) | ✅ (12/12) |
+| CT-CON-14 | E-mail de confirmação de cadastro | Com "Confirm email" ligado: criar conta > abrir o link > abrir de novo | E-mail "Confirme seu e-mail" com link `bellaflow.expo.app/confirmar-email`; 1ª vez "E-mail confirmado!", 2ª "Link inválido ou expirado" | P2 | M (web) | ✅ (12/12; a opção fica desligada em produção) |
+| CT-CON-15 | Links do e-mail não carregam a conta | Abrir /confirmar-email e /redefinir-senha com uma sessão no navegador | Nenhuma requisição de dados ao Supabase e nenhum 401 no console (040d7ab) | P3 | M (web) | ✅ (12/12, sessão falsa) |
 
 ## 2. Agenda e conflitos
 | ID | Cenário | Resultado esperado | Pri | Tipo | Status |

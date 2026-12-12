@@ -1157,3 +1157,44 @@ Observações (baixa):
 - "Forma de pagamento: Crédito" (cartão de crédito) e "Guardar como crédito" / "Usar crédito da cliente" usam a mesma palavra na mesma tela; sugestão: "Cartão de crédito" ou "Saldo da cliente".
 - A data do "Registrar pagamento" já vem como "Hoje"; ela não chega a ser obrigatória na prática.
 - O histórico da ficha mostra datas sem ano ("19/11"), e sessões de 2027 aparecem antes das de dezembro de 2026, o que parece fora de ordem.
+
+## E-mails de login no endereço novo: nova senha e confirmação de cadastro · 12/12/2026
+
+Web de produção (`bellaflow.expo.app`, `entry-07ce83d8…` nos testes 1–3; `entry-5fb7b7a4…` no reteste 4). Navegador do Playwright (sem login) para as páginas públicas; painel do Supabase para a configuração e os logs. Nenhuma senha foi digitada pelo Claude: o cadastro foi feito pelo usuário.
+
+### 1) Configuração do Supabase (Authentication)
+
+| Item | Resultado |
+|---|---|
+| Site URL | ✅ `https://bellaflow.expo.app` |
+| Redirect URLs | ✅ Só `https://bellaflow.expo.app/**`. A entrada antiga `https://projeto-app-beleza.expo.app/redefinir-senha` foi removida (com autorização do usuário). |
+| Modelos de e-mail | ✅ "Reset password" (`{{ .SiteURL }}/redefinir-senha?token_hash=…&type=recovery`) e "Confirm sign up" (`{{ .SiteURL }}/confirmar-email?token_hash=…&type=email`) em português, com "Bellaflow"; nenhum endereço escrito à mão nem "Esmero". "Change email address" usa `{{ .ConfirmationURL }}`. Convite, código e avisos de segurança continuam no texto padrão (o app não usa). |
+| Endereço antigo `projeto-app-beleza.expo.app` | ⚠️ Ainda responde, com a versão de 04/12 (não recebe mais atualizações). |
+
+### 2) E-mail de nova senha (conta do usuário)
+
+| # | Passo | Resultado |
+|---|---|---|
+| 1 | Login › "Esqueci minha senha" › e-mail | ✅ "Se existir uma conta com …, você vai receber um e-mail…"; `auth/v1/recover?redirect_to=https://bellaflow.expo.app/redefinir-senha` 200; log do Supabase `user_recovery_requested` (status 200). |
+| 2 | E-mail recebido (Gmail, conferido pelo usuário) | ✅ Assunto "Bellaflow: crie uma nova senha", botão "Criar nova senha" e link em texto `https://bellaflow.expo.app/redefinir-senha?token_hash=…&type=recovery` (nada de supabase.co). |
+| 3 | Abrir o link | ✅ `auth/v1/verify` 200 e "Crie uma nova senha"; o `token_hash` some da barra. A senha não foi trocada. |
+| 4 | Abrir o mesmo link de novo | ✅ `auth/v1/verify` 403 e "Link inválido ou expirado" com "Ir para o login". |
+
+### 3) E-mail de confirmação de cadastro (conta nova descartável)
+
+O "Confirm email" (Sign In / Providers) estava desligado por decisão do usuário (05/12). Com autorização, foi **ligado só para o teste e desligado em seguida** (conferido recarregando o painel nas duas vezes).
+
+| # | Passo | Resultado |
+|---|---|---|
+| 1 | Criar conta (feito pelo usuário, e-mail Hotmail) | ✅ E-mail recebido: "Confirme seu e-mail · Que bom ter você no Bellaflow!", botão "Confirmar e-mail" e link `https://bellaflow.expo.app/confirmar-email?token_hash=…&type=email`. |
+| 2 | Abrir o link | ✅ `auth/v1/verify` 200, "E-mail confirmado! Sua conta está ativa…" e `auth/v1/logout?scope=local` 204 (a página encerra a sessão do link). |
+| 3 | Abrir o mesmo link de novo | ✅ `auth/v1/verify` 403 e "Link inválido ou expirado" com "Ir para o login". |
+| 4 | Link inválido / sem parâmetros | ✅ `/confirmar-email?token_hash=x&type=email` → 403 e "Link inválido ou expirado"; sem parâmetros, a mesma tela sem chamar o servidor. |
+| 5 | Trocar e-mail | — Não se aplica: o app não tem a opção (só o modelo existe no Supabase). |
+
+A conta descartável (Hotmail) continua criada e confirmada; excluir pela tela (Ajustes › Dados do estúdio › Excluir minha conta) com a senha do usuário.
+
+Observações:
+- **Corrigido (commit 040d7ab, publicado):** no passo 3.2 o console mostrava 13 erros 401. O app começava a carregar os dados da conta com a sessão aberta pelo link, e a página a encerrava no meio da carga. Agora o carregamento ignora a sessão em `/confirmar-email` e `/redefinir-senha`. Reteste com uma sessão falsa no navegador (sem conta real): antes, `/termos` gera 15 erros 401; depois, `/confirmar-email` e `/redefinir-senha` não fazem nenhuma requisição ao Supabase nem mostram erro (local e na produção `entry-5fb7b7a4…`); `/` continua carregando os dados. O fluxo completo com link real não foi refeito nesta versão.
+- (baixa) No Hotmail/Outlook, o botão "Confirmar e-mail" aparece como uma faixa de texto, sem o formato de botão (o Outlook ignora parte do estilo). O link funciona.
+- (ambiente) O navegador do Playwright guarda o login entre um teste e outro: a sessão aberta pelo link de nova senha ainda estava salva no teste da confirmação. Limpar o `localStorage` antes de cada teste.
