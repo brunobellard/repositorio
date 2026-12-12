@@ -50,3 +50,49 @@ export function PaymentDatePicker({ value, onChange }: { value: Date; onChange: 
     </View>
   );
 }
+
+/**
+ * Data prevista para receber: em 7 dias, em 30 dias ou outra data (nunca no passado).
+ * `allowNone` mostra "Sem data" (para "fica devendo"; parcelas de pacote sempre têm data).
+ */
+export function DueDatePicker({
+  value,
+  onChange,
+  allowNone = false,
+  title = 'Receber em',
+}: {
+  value: Date | null;
+  onChange: (d: Date | null) => void;
+  allowNone?: boolean;
+  title?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const today = startOfDay(new Date());
+  const in7 = addDays(today, 7);
+  const in30 = addDays(today, 30);
+  const is7 = !!value && isSameDay(value, in7);
+  const is30 = !!value && isSameDay(value, in30);
+  const other = !!value && !is7 && !is30;
+
+  return (
+    <View className="flex-row flex-wrap">
+      {allowNone ? <Chip label="Sem data" selected={!value} onPress={() => onChange(null)} /> : null}
+      <Chip label="Em 7 dias" selected={is7} onPress={() => onChange(in7)} />
+      <Chip label="Em 30 dias" selected={is30} onPress={() => onChange(in30)} />
+      <Chip label={other ? formatDateShort(value!) : 'Outra data'} selected={other} onPress={() => setOpen(true)} />
+      <Sheet visible={open} onClose={() => setOpen(false)} title={title}>
+        <RangeCalendar
+          start={value ? startOfDay(value) : in30}
+          end={null}
+          onChange={(s, e) => {
+            const picked = e ?? s;
+            if (picked) {
+              onChange(startOfDay(picked));
+              setOpen(false);
+            }
+          }}
+        />
+      </Sheet>
+    </View>
+  );
+}

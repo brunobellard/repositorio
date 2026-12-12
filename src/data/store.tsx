@@ -204,6 +204,8 @@ const toBalanceEntry = (r: any): BalanceEntry => ({
   transactionId: r.transaction_id ?? undefined,
   note: r.note ?? undefined,
   occurredAt: new Date(r.occurred_at).toISOString(),
+  dueDate: r.due_date ?? undefined,
+  clientPackageId: r.client_package_id ?? undefined,
 });
 const toPackage = (r: any): ClientPackage => ({
   id: r.id,
@@ -267,6 +269,8 @@ export interface NewPackage {
   expiresAt?: string; // 'YYYY-MM-DD'
   /** Data do pagamento (ISO); sem ela, agora */
   paidAt?: string;
+  /** O que falta pagar: parcelas com a data prevista para receber ('YYYY-MM-DD') */
+  receivables?: { amount: number; dueDate: string }[];
 }
 
 export interface AppointmentChanges {
@@ -353,7 +357,7 @@ interface Store {
     id: string,
     method?: PaymentMethod,
     amount?: number,
-    balance?: { creditUsed?: number; leftover?: 'credito' | 'divida' },
+    balance?: { creditUsed?: number; leftover?: 'credito' | 'divida'; dueDate?: string },
   ) => Promise<boolean>;
 
   // Saldo da cliente (crédito e dívida)
@@ -365,6 +369,8 @@ interface Store {
   ) => Promise<boolean>;
   /** Apaga um pagamento lançado por engano (sai do saldo e do Financeiro) */
   deleteClientPayment: (entryId: string) => Promise<boolean>;
+  /** Muda a data prevista de uma parcela ou dívida ('YYYY-MM-DD'; null = sem data) */
+  setBalanceDueDate: (entryId: string, dueDate: string | null) => Promise<boolean>;
 
   // Pacotes pré-pagos e taxas
   packages: ClientPackage[];
@@ -1060,8 +1066,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         p_payment_method: p.paymentMethod,
         p_expires_at: p.expiresAt ?? null,
         ...(p.paidAt ? { p_paid_at: p.paidAt } : {}),
+        ...(p.receivables?.length
+          ? { p_receivables: p.receivables.map((r) => ({ amount: r.amount, due_date: r.dueDate })) }
+          : {}),
       });
       if (error) return fail(error);
+      // Parcelas a receber entram no saldo da cliente
+      if (p.receivables?.length) await refreshBalance(p.clientId);
       // Pacote novo + receita lançada (com taxa calculada no banco)
       // (só a receita deste pacote: a lista inteira de lançamentos pode ser grande)
       const [pk, tx] = await Promise.all([
@@ -1139,6 +1150,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       setPackages((list) => list.filter((p) => p.id !== id));
       setTransactions((list) => list.filter((t) => t.clientPackageId !== id));
+      // As parcelas a receber saem junto (no banco, em cascata)
+      setBalanceEntries((list) => list.filter((e) => e.clientPackageId !== id));
       return true;
     },
 
@@ -1634,6 +1647,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...(amount !== undefined ? { p_amount: amount } : {}),
         ...(balance?.creditUsed ? { p_credit_used: balance.creditUsed } : {}),
         ...(balance?.leftover ? { p_leftover: balance.leftover } : {}),
+        ...(balance?.leftover === 'divida' && balance.dueDate ? { p_due_date: balance.dueDate } : {}),
       });
       // Parecia conectado, mas o envio falhou (Wi-Fi sem internet, sinal fraco): guarda na fila
       if (error && isNetworkError(error) && !usesBalance) return queueOffline();
@@ -1685,6 +1699,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (error) return fail(error);
       setBalanceEntries((list) => list.filter((e) => e.id !== entryId));
       if (entry?.transactionId) setTransactions((list) => list.filter((t) => t.id !== entry.transactionId));
+      return true;
+    },
+
+    async setBalanceDueDate(entryId, dueDate) {
+      if (!(await isOnline())) {
+        notify('Sem conexão', 'Para mudar a data prevista, conecte-se à internet.', 'info');
+        return false;
+      }
+      const { data, error } = await supabase.rpc('set_balance_due_date', { p_entry_id: entryId, p_due_date: dueDate });
+      if (error) return fail(error);
+      const fresh = toBalanceEntry(data);
+      setBalanceEntries((list) => list.map((e) => (e.id === entryId ? fresh : e)));
       return true;
     },
 

@@ -193,7 +193,7 @@ export interface Transaction {
  * credito: sobra guardada · divida: parte que ficou para depois ·
  * uso_credito: crédito usado num atendimento · pagamento: dinheiro recebido depois
  */
-export type BalanceKind = 'credito' | 'divida' | 'uso_credito' | 'pagamento';
+export type BalanceKind = 'credito' | 'divida' | 'uso_credito' | 'pagamento' | 'pacote';
 
 export interface BalanceEntry {
   id: string;
@@ -204,6 +204,10 @@ export interface BalanceEntry {
   transactionId?: string;
   note?: string;
   occurredAt: string;
+  /** Data prevista para receber ('YYYY-MM-DD'): parcelas de pacote e "fica devendo" */
+  dueDate?: string;
+  /** Parcela a receber de um pacote */
+  clientPackageId?: string;
 }
 
 /** Percentual cobrado por forma de pagamento (ex: 4.99 = 4,99%) */

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
+import { DueDatePicker } from '@/components/payment-date';
 import { SeriesScopeSheet } from '@/components/sheet';
 import { Avatar, Button, Card, Chip, SectionLabel, StatusPill } from '@/components/ui';
 import {
@@ -23,7 +24,7 @@ import { showToast } from '@/components/toast';
 import { track } from '@/lib/analytics';
 import { confirmAction, notify } from '@/lib/confirm';
 import { amountDue, availableCredits, packageCovered } from '@/lib/packages';
-import { clientBalance } from '@/lib/balance';
+import { clientBalance, dateToDue } from '@/lib/balance';
 import { formatDateShort, formatDayTitle, formatDuration, formatTime, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, formatPhone, maskBRL } from '@/lib/format';
 import { buildVars, composeEmailHtml, emailProvider, fillTemplate, sendWhatsApp } from '@/services/messaging';
@@ -60,6 +61,8 @@ export default function AgendamentoDetalhe() {
   const [useCredit, setUseCredit] = useState(false);
   // Diferença entre o recebido e o valor: null = gorjeta/desconto; 'credito' = guardar; 'divida' = fica devendo
   const [leftover, setLeftover] = useState<'credito' | 'divida' | null>(null);
+  // "Fica devendo": data prevista para receber (opcional)
+  const [debtDue, setDebtDue] = useState<Date | null>(null);
   const [askCancelScope, setAskCancelScope] = useState(false);
   // Forma de pagamento sendo processada ('pacote' para sessão de pacote): trava toques repetidos
   const [completing, setCompleting] = useState<PaymentMethod | 'pacote' | null>(null);
@@ -121,7 +124,13 @@ export default function AgendamentoDetalhe() {
       appt!.id,
       paidNow > 0 ? method : undefined,
       received !== null || creditUsed > 0 ? paidNow : undefined,
-      creditUsed > 0 || leftoverMode ? { creditUsed, leftover: leftoverMode ?? undefined } : undefined,
+      creditUsed > 0 || leftoverMode
+        ? {
+            creditUsed,
+            leftover: leftoverMode ?? undefined,
+            dueDate: leftoverMode === 'divida' && debtDue ? dateToDue(debtDue) : undefined,
+          }
+        : undefined,
     );
     setCompleting(null);
     if (!ok) return;
@@ -545,6 +554,12 @@ export default function AgendamentoDetalhe() {
                   onPress={() => setLeftover(diff > 0 ? 'credito' : 'divida')}
                 />
               </View>
+              {leftoverMode === 'divida' ? (
+                <>
+                  <Text className="mb-2 mt-1 text-[13px] font-semibold text-ink">Receber quando?</Text>
+                  <DueDatePicker value={debtDue} onChange={setDebtDue} allowNone />
+                </>
+              ) : null}
             </>
           ) : null}
           <Text className="mb-3 mt-1.5 text-xs text-muted">
@@ -552,7 +567,7 @@ export default function AgendamentoDetalhe() {
             {leftoverMode === 'credito'
               ? `${formatBRL(diff)} ficam de crédito para a próxima vez. `
               : leftoverMode === 'divida'
-                ? `${formatBRL(-diff)} ficam pendentes na ficha da cliente. `
+                ? `${formatBRL(-diff)} ficam pendentes na ficha da cliente${debtDue ? `, para receber em ${formatDateShort(debtDue)}` : ''}. `
                 : ''}
             {paidNow > 0
               ? `${formatBRL(paidNow)} entra como receita no Financeiro ${startOfDay(start) < startOfDay(new Date()) ? `em ${formatDateShort(start)}, dia do atendimento` : 'hoje'}${pkg ? ' (o restante já foi pago no pacote)' : ''}.`

@@ -1,12 +1,15 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
-import { PaymentDatePicker, paymentDateToISO } from '@/components/payment-date';
+import { DueDatePicker, PaymentDatePicker, paymentDateToISO } from '@/components/payment-date';
+import { Sheet } from '@/components/sheet';
 import { Button, Card, Chip, Field, SectionLabel } from '@/components/ui';
 import { useStore } from '@/data/store';
+import { clientOpenItems, dateToDue, dueGroup, dueToDate, packageReceivable } from '@/lib/balance';
 import { closeModal, confirmAction, notify } from '@/lib/confirm';
 import { addDays, formatDateShort, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, maskBRL, onlyDigits } from '@/lib/format';
@@ -29,8 +32,18 @@ const toISODate = (d: Date) =>
 export default function EditarPacote() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { packages, appointments, clients, services, profile, updatePackage, updatePackagePayment, deletePackage } =
-    useStore();
+  const {
+    packages,
+    appointments,
+    clients,
+    services,
+    profile,
+    balanceEntries,
+    updatePackage,
+    updatePackagePayment,
+    deletePackage,
+    setBalanceDueDate,
+  } = useStore();
   const pkg = packages.find((p) => p.id === id);
 
   const [name, setName] = useState(pkg?.name ?? '');
@@ -41,6 +54,8 @@ export default function EditarPacote() {
   const [method, setMethod] = useState<PaymentMethod>(pkg?.paymentMethod ?? 'pix');
   const [paidDay, setPaidDay] = useState(() => startOfDay(new Date(pkg?.paidAt ?? Date.now())));
   const [saving, setSaving] = useState(false);
+  // Parcela com a data prevista sendo trocada
+  const [editingDue, setEditingDue] = useState<string | null>(null);
 
   if (!pkg) {
     return (
@@ -65,6 +80,14 @@ export default function EditarPacote() {
   const paymentChanged =
     paid !== p.totalPaid || method !== p.paymentMethod || !isSameDay(paidDay, new Date(p.paidAt));
   const fee = feeFor(paid, method, activeFees(profile));
+  // Parcelas a receber (pacote vendido a receber ou com uma parte paga)
+  const rec = packageReceivable(balanceEntries, p);
+  const parcels = balanceEntries
+    .filter((e) => e.clientPackageId === p.id && e.kind === 'pacote')
+    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || a.id.localeCompare(b.id));
+  const openById = new Map(clientOpenItems(balanceEntries, p.clientId).map((i) => [i.entry?.id, i.open]));
+  const today = startOfDay(new Date());
+  const editingParcel = parcels.find((e) => e.id === editingDue);
 
   async function save() {
     if (!canSave) return;
@@ -92,7 +115,9 @@ export default function EditarPacote() {
     }
     confirmAction(
       'Excluir pacote?',
-      `O pacote e a receita da venda (${formatBRL(p.totalPaid)}) saem do Financeiro. Use quando o pacote foi vendido por engano ou devolvido. Não dá para desfazer.`,
+      `O pacote e a receita da venda (${formatBRL(p.totalPaid)}) saem do Financeiro${
+        rec.total ? `, e as parcelas a receber saem do saldo da cliente${rec.paid ? ` (os ${formatBRL(rec.paid)} já pagos ficam como crédito dela)` : ''}` : ''
+      }. Use quando o pacote foi vendido por engano ou devolvido. Não dá para desfazer.`,
       async () => {
         setSaving(true);
         const ok = await deletePackage(p.id);
@@ -141,7 +166,59 @@ export default function EditarPacote() {
             : `Mínimo de ${minSessions} (sessões já usadas e agendadas).`}
         </Text>
 
-        <SectionLabel>Valor pago</SectionLabel>
+        {rec.total > 0 ? (
+          <>
+            <SectionLabel>A receber</SectionLabel>
+            <Card>
+              <View className="flex-row justify-between">
+                <Text className="text-[14px] text-ink">Preço do pacote</Text>
+                <Text className="text-[14px] font-semibold text-ink">{formatBRL(p.totalPaid + rec.total)}</Text>
+              </View>
+              <View className="mt-1 flex-row justify-between">
+                <Text className="text-[13px] text-muted">Pago</Text>
+                <Text className="text-[13px] text-muted">{formatBRL(p.totalPaid + rec.paid)}</Text>
+              </View>
+              <View className="mt-1 flex-row justify-between">
+                <Text className="text-[13px] text-muted">Falta</Text>
+                <Text className="text-[13px] font-semibold text-[#8A6420]">{formatBRL(rec.open)}</Text>
+              </View>
+              <View className="mt-2 border-t border-line">
+                {parcels.map((e, i) => {
+                  const open = openById.get(e.id) ?? 0;
+                  const late = open > 0 && dueGroup(e.dueDate, today) === 'atrasado';
+                  return (
+                    <Pressable
+                      key={e.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mudar data da ${i + 1}ª parcela`}
+                      disabled={open <= 0}
+                      onPress={() => setEditingDue(e.id)}
+                      className="flex-row items-center border-b border-line py-2.5 active:opacity-60">
+                      <View className="flex-1">
+                        <Text className={`text-[14px] ${late ? 'font-semibold text-[#B2474F]' : 'text-ink'}`}>
+                          {parcels.length > 1 ? `${i + 1}ª parcela · ` : ''}
+                          {e.dueDate
+                            ? `${late ? 'atrasada desde' : open <= 0 ? 'prevista para' : 'receber em'} ${formatDateShort(dueToDate(e.dueDate))}`
+                            : 'sem data'}
+                        </Text>
+                        <Text className="text-xs text-muted">
+                          {open <= 0 ? 'Paga' : open < -e.amount ? `Falta ${formatBRL(open)}` : 'Em aberto'}
+                        </Text>
+                      </View>
+                      <Text className="text-[14px] font-semibold text-ink">{formatBRL(-e.amount)}</Text>
+                      {open > 0 ? <Ionicons name="calendar-outline" size={15} color={colors.muted} style={{ marginLeft: 8 }} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text className="mt-2 text-xs leading-5 text-muted">
+                Toque numa parcela para mudar a data. Quando ela pagar, registre na ficha da cliente.
+              </Text>
+            </Card>
+          </>
+        ) : null}
+
+        <SectionLabel>{rec.total > 0 ? 'Pago na venda' : 'Valor pago'}</SectionLabel>
         <TextInput
           accessibilityLabel="Valor pago"
           value={formatBRL(paid)}
@@ -187,6 +264,22 @@ export default function EditarPacote() {
           <Button title="Excluir pacote" icon="trash-outline" variant="danger" onPress={askDelete} disabled={saving} />
         </View>
       </ScrollView>
+
+      <Sheet
+        visible={!!editingParcel}
+        onClose={() => setEditingDue(null)}
+        title="Data prevista para receber"
+        subtitle={editingParcel ? `${formatBRL(openById.get(editingParcel.id) ?? 0)} · ${p.name}` : undefined}>
+        {editingParcel ? (
+          <DueDatePicker
+            value={editingParcel.dueDate ? dueToDate(editingParcel.dueDate) : null}
+            onChange={async (d) => {
+              if (!d) return;
+              if (await setBalanceDueDate(editingParcel.id, dateToDue(d))) setEditingDue(null);
+            }}
+          />
+        ) : null}
+      </Sheet>
 
       <View className="border-t border-line bg-surface px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
         <Button title={saving ? 'Salvando…' : 'Salvar alterações'} loading={saving} onPress={save} disabled={!canSave} />

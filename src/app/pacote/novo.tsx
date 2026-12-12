@@ -5,9 +5,10 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
-import { PaymentDatePicker, paymentDateToISO } from '@/components/payment-date';
+import { DueDatePicker, PaymentDatePicker, paymentDateToISO } from '@/components/payment-date';
 import { Avatar, Button, Chip, Field, SectionLabel } from '@/components/ui';
 import { useStore } from '@/data/store';
+import { dueToDate, splitInstallments } from '@/lib/balance';
 import { closeModal, notify } from '@/lib/confirm';
 import { addDays, formatDateShort, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, formatPhone, maskBRL, normalize, onlyDigits } from '@/lib/format';
@@ -16,6 +17,8 @@ import { colors, paymentLabels } from '@/theme/colors';
 import type { PaymentMethod } from '@/types';
 
 const SESSIONS = [4, 5, 6, 8, 10];
+const INSTALLMENTS = [1, 2, 3, 4, 5, 6, 10, 12];
+type PayMode = 'agora' | 'receber' | 'parte';
 const METHODS: PaymentMethod[] = ['pix', 'credito', 'debito', 'dinheiro'];
 const VALIDITY = [
   { days: 0, label: 'Sem validade' },
@@ -46,6 +49,11 @@ export default function VenderPacote() {
   const [validity, setValidity] = useState(0);
   // Dia em que a cliente pagou (a receita entra no Financeiro nesse dia)
   const [paidDay, setPaidDay] = useState(() => startOfDay(new Date()));
+  // Pago agora, a receber ou uma parte paga: o que falta vira parcelas com data prevista
+  const [payMode, setPayMode] = useState<PayMode>('agora');
+  const [partPaid, setPartPaid] = useState(0);
+  const [installments, setInstallments] = useState(1);
+  const [firstDue, setFirstDue] = useState<Date | null>(() => addDays(startOfDay(new Date()), 30));
   const [saving, setSaving] = useState(false);
 
   const client = clients.find((c) => c.id === clientId);
@@ -62,7 +70,11 @@ export default function VenderPacote() {
       : discountValue,
   );
   const total = Math.max(0, Math.round((fullPrice - discount) * 100) / 100);
-  const fee = feeFor(total, method, activeFees(profile));
+  const paidNow = payMode === 'agora' ? total : payMode === 'parte' ? Math.min(partPaid, total) : 0;
+  const rest = Math.round((total - paidNow) * 100) / 100;
+  const parcels = rest > 0 && firstDue ? splitInstallments(rest, installments, firstDue) : [];
+  const partOk = payMode !== 'parte' || (partPaid > 0 && partPaid < total);
+  const fee = feeFor(paidNow, method, activeFees(profile));
   const servicesLabel = chosen.map((s) => s.name).join(' + ');
   const autoName = chosen.length ? `Pacote ${sessions}x ${servicesLabel}` : '';
 
@@ -79,7 +91,8 @@ export default function VenderPacote() {
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, q ? 20 : 6);
 
-  const canSave = !!client && chosen.length > 0 && sessions > 0 && total >= 0 && !saving;
+  const canSave =
+    !!client && chosen.length > 0 && sessions > 0 && total >= 0 && partOk && (rest <= 0 || !!firstDue) && !saving;
 
   async function save() {
     if (!canSave) return;
@@ -89,15 +102,21 @@ export default function VenderPacote() {
       serviceIds: chosen.map((s) => s.id),
       name: name.trim() || autoName,
       totalSessions: sessions,
-      totalPaid: total,
+      totalPaid: paidNow,
       paymentMethod: method,
       expiresAt: expiresAt ? toISODate(expiresAt) : undefined,
       paidAt: paymentDateToISO(paidDay),
+      receivables: rest > 0 ? parcels : undefined,
     });
     setSaving(false);
     if (!ok) return;
     const when = isSameDay(paidDay, new Date()) ? 'de hoje' : `em ${formatDateShort(paidDay)}`;
-    notify('Pacote vendido', total > 0 ? `${formatBRL(total)} foi lançado no Financeiro ${when}.` : 'Nada foi lançado no Financeiro.');
+    const income = paidNow > 0 ? `${formatBRL(paidNow)} foi lançado no Financeiro ${when}.` : 'Nada foi lançado no Financeiro ainda.';
+    const later =
+      rest > 0
+        ? ` Faltam ${formatBRL(rest)} para receber${parcels.length > 1 ? ` em ${parcels.length} parcelas` : ''}, a partir de ${formatDateShort(firstDue!)}.`
+        : '';
+    notify('Pacote vendido', income + later);
     closeModal();
   }
 
@@ -243,22 +262,82 @@ export default function VenderPacote() {
           </View>
         ) : null}
 
-        {/* Pagamento */}
-        <SectionLabel>Forma de pagamento</SectionLabel>
+        {/* Pagamento: agora, a receber ou uma parte */}
+        <SectionLabel>Como ela vai pagar?</SectionLabel>
         <View className="flex-row flex-wrap">
-          {METHODS.map((m) => (
-            <Chip key={m} label={paymentLabels[m]} selected={method === m} onPress={() => setMethod(m)} />
-          ))}
+          <Chip label="Pago agora" selected={payMode === 'agora'} onPress={() => setPayMode('agora')} />
+          <Chip label="A receber" selected={payMode === 'receber'} onPress={() => setPayMode('receber')} />
+          <Chip label="Pagou uma parte" selected={payMode === 'parte'} onPress={() => setPayMode('parte')} />
         </View>
-        {fee > 0 ? (
-          <Text className="text-[13px] text-muted">
-            Taxa da maquininha: {formatBRL(fee)} · você recebe {formatBRL(total - fee)}
-          </Text>
+
+        {payMode === 'parte' ? (
+          <>
+            <Text className="mb-2 mt-2 text-[14px] font-semibold text-ink">Valor pago agora</Text>
+            <TextInput
+              accessibilityLabel="Valor pago agora"
+              value={formatBRL(partPaid)}
+              onChangeText={(t) => setPartPaid(maskBRL(t).value)}
+              keyboardType="number-pad"
+              className={`rounded-2xl border bg-surface px-4 py-3 text-[17px] font-semibold text-ink ${
+                partPaid >= total && partPaid > 0 ? 'border-[#B2474F]' : 'border-line'
+              }`}
+            />
+            {partPaid >= total && partPaid > 0 ? (
+              <Text className="mt-1.5 text-[13px] text-[#B2474F]">Para pagamento completo, escolha “Pago agora”.</Text>
+            ) : null}
+          </>
         ) : null}
 
-        {/* Data do pagamento */}
-        <SectionLabel>Data do pagamento</SectionLabel>
-        <PaymentDatePicker value={paidDay} onChange={setPaidDay} />
+        {paidNow > 0 ? (
+          <>
+            <SectionLabel>Forma de pagamento</SectionLabel>
+            <View className="flex-row flex-wrap">
+              {METHODS.map((m) => (
+                <Chip key={m} label={paymentLabels[m]} selected={method === m} onPress={() => setMethod(m)} />
+              ))}
+            </View>
+            {fee > 0 ? (
+              <Text className="text-[13px] text-muted">
+                Taxa da maquininha: {formatBRL(fee)} · você recebe {formatBRL(paidNow - fee)}
+              </Text>
+            ) : null}
+
+            <SectionLabel>Data do pagamento</SectionLabel>
+            <PaymentDatePicker value={paidDay} onChange={setPaidDay} />
+          </>
+        ) : null}
+
+        {payMode !== 'agora' && rest > 0 ? (
+          <View className="mt-3 rounded-card border border-line bg-surface p-4">
+            <Text className="text-[15px] font-semibold text-ink">Falta receber {formatBRL(rest)}</Text>
+            <Text className="mb-2 mt-3 text-[14px] font-semibold text-ink">Parcelas</Text>
+            <View className="flex-row flex-wrap">
+              {INSTALLMENTS.map((n) => (
+                <Chip key={n} label={n === 1 ? 'De uma vez' : `${n}x`} selected={installments === n} onPress={() => setInstallments(n)} />
+              ))}
+            </View>
+            <Text className="mb-2 mt-1 text-[14px] font-semibold text-ink">
+              {installments > 1 ? 'Receber a 1ª parcela em' : 'Receber em'}
+            </Text>
+            <DueDatePicker value={firstDue} onChange={setFirstDue} />
+            {parcels.length > 1 ? (
+              <View className="mt-1">
+                {parcels.map((p, i) => (
+                  <View key={p.dueDate + i} className="flex-row justify-between py-0.5">
+                    <Text className="text-[13px] text-muted">
+                      {i + 1}ª parcela · {formatDateShort(dueToDate(p.dueDate))}
+                    </Text>
+                    <Text className="text-[13px] text-muted">{formatBRL(p.amount)}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Text className="mt-2 text-xs leading-5 text-muted">
+              Fica no saldo da cliente. Quando ela pagar, use “Registrar pagamento” na ficha: a receita entra no
+              Financeiro nesse dia. Dá para mudar as datas depois, no pacote.
+            </Text>
+          </View>
+        ) : null}
 
         {/* Validade */}
         <SectionLabel>Validade</SectionLabel>
@@ -282,7 +361,10 @@ export default function VenderPacote() {
             {sessions} {sessions === 1 ? 'sessão' : 'sessões'}
             {chosen.length ? ` de ${servicesLabel}` : ''}
           </Text>
-          <Text className="text-[15px] font-semibold text-ink">{formatBRL(total)}</Text>
+          <Text className="text-[15px] font-semibold text-ink">
+            {formatBRL(total)}
+            {payMode !== 'agora' && rest > 0 ? <Text className="text-[13px] font-normal text-muted"> · falta {formatBRL(rest)}</Text> : null}
+          </Text>
         </View>
         <Button title={saving ? 'Salvando…' : 'Vender pacote'} loading={saving} onPress={save} disabled={!canSave} />
       </View>

@@ -11,6 +11,7 @@ import { confirmAction, notify } from '@/lib/confirm';
 import { requireFeature } from '@/lib/upgrade';
 import { formatDateShort, formatTime } from '@/lib/dates';
 import { formatBRL, formatPhone } from '@/lib/format';
+import { packageReceivable } from '@/lib/balance';
 import { amountDue, availableCredits, isExpired, packageServicesLabel, scheduledSessions } from '@/lib/packages';
 import { colors } from '@/theme/colors';
 
@@ -26,8 +27,18 @@ function Info({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; la
 
 export default function FichaCliente() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { clients, appointments, packages, services, profile, deleteClient, historyFrom, ensureFullHistory, clientHistory } =
-    useStore();
+  const {
+    clients,
+    appointments,
+    packages,
+    services,
+    profile,
+    deleteClient,
+    historyFrom,
+    ensureFullHistory,
+    clientHistory,
+    balanceEntries,
+  } = useStore();
   const access = usePlanAccess();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const client = clients.find((c) => c.id === id);
@@ -159,6 +170,7 @@ export default function FichaCliente() {
           {clientPackages.map((p, i) => {
             const credits = availableCredits(p, appointments);
             const scheduled = scheduledSessions(p, appointments);
+            const rec = packageReceivable(balanceEntries, p);
             const expired = isExpired(p);
             return (
               <Pressable accessibilityRole="button"
@@ -189,9 +201,17 @@ export default function FichaCliente() {
                   {p.status === 'active' && !expired ? ` · ${credits} para agendar` : ''}
                 </Text>
                 <Text className="text-xs text-muted">
-                  {packageServicesLabel(p, services)} · {formatBRL(p.totalPaid)}
+                  {packageServicesLabel(p, services)} · {formatBRL(p.totalPaid + rec.total)}
                   {p.expiresAt ? ` · vence ${p.expiresAt.split('-').reverse().join('/')}` : ''}
                 </Text>
+                {/* Vendido a receber: preço separado do que já foi pago */}
+                {rec.total > 0 ? (
+                  <Text className={`text-xs font-semibold ${rec.open > 0 ? 'text-[#8A6420]' : 'text-[#1C7A4B]'}`}>
+                    {rec.open > 0
+                      ? `Pago ${formatBRL(p.totalPaid + rec.paid)} · falta ${formatBRL(rec.open)}`
+                      : 'Pago por completo'}
+                  </Text>
+                ) : null}
               </Pressable>
             );
           })}
