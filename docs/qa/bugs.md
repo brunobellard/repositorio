@@ -659,6 +659,19 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** o preço do pacote continua R$ 200,00 e o que falta cai para R$ 140,00 (corrigindo as parcelas), já que só mudou quanto ela pagou na hora; ou, se a intenção for outra, o app avisar que o preço vai mudar.
 **Obtido:** "Pacote atualizado"; a receita da venda vira R$ 60,00, mas o "Preço do pacote" passa a R$ 210,00 e o "Falta" continua R$ 116,68 (as parcelas não mudam). O cartão na ficha mostra "QA Manicure · R$ 210,00". Ou seja, a cliente passa a ter comprado um pacote de R$ 210 sem ninguém ter mudado o preço.
 **Correção sugerida:** ao mudar o pago na venda, manter o preço e recalcular as parcelas em aberto (ou pedir para escolher: "ajustar parcelas" × "mudar o preço").
+**Status:** fechado · conferido em produção (commit 5e418db, 12/12/2026).
+
+---
+
+## BUG-030 · Média · "Registrar pagamento" vem com o total e o que se digita é somado no fim do valor
+**Onde:** ficha da cliente > Saldo > "+ Registrar pagamento" (campo "Valor do pagamento")
+**Passos:**
+1. Cliente devendo R$ 230,00. Tocar em "+ Registrar pagamento".
+2. Tocar no campo de valor (já vem "R$ 230,00") e digitar 5000 (querendo R$ 50,00). Escolher Pix e "Registrar".
+
+**Esperado:** o valor digitado substitui o sugerido, ou um valor muito maior que a dívida pede confirmação.
+**Obtido:** o campo vira "R$ 2.300.050,00" e o pagamento é registrado sem aviso: receita de R$ 2,3 milhões no Financeiro e "R$ 2.299.820,00 de crédito" na ficha. (Apagado em seguida pela própria ficha; conferido no banco que não sobrou nada.)
+**Correção sugerida:** selecionar o valor inteiro ao focar o campo (ou começar vazio, com o total como dica/atalho) e pedir confirmação quando o pagamento passar muito do que ela deve.
 **Status:** aberto.
 
 ---
@@ -1251,3 +1264,21 @@ Observações (baixa):
 - `set_balance_due_date` aceita data passada pela API (só a tela bloqueia).
 - Na web, recarregar a página em `/financeiro?receber=…` reabre a lista "A receber" (o parâmetro fica no endereço e na aba).
 - Pacote vendido "A receber" mostra na tela do pacote "Pago na venda" com forma e data mesmo sem nada pago na venda.
+
+## Reteste: BUG-029 e notas do pacote a receber (commit 5e418db) · 12/12/2026
+Web de produção (https://bellaflow.expo.app, entry-348f5e1a), conta de teste, cliente "QA Telefone Colado". Pacote de teste: 4x QA Manicure, R$ 200,00, "Pagou uma parte" R$ 50,00 Pix + 2 parcelas de R$ 75,00 (11/01 e 11/02).
+
+| # | Item | Resultado |
+|---|---|---|
+| 1a | BUG-029: pago na venda 50 → 60 | ✅ Aviso "O preço continua R$ 200,00: os R$ 10,00 a mais saem das últimas parcelas." e "Ao salvar, a receita do pacote no Financeiro é corrigida."; salvo: parcelas 75 + 65, cartão "QA Manicure · R$ 200,00 · Pago R$ 60,00 · falta R$ 140,00", "Deve R$ 140,00". |
+| 1b | Acima do que falta (210) | ✅ Campo com borda vermelha, "Falta receber só R$ 150,00 deste pacote, então o pago na venda pode ser no máximo R$ 200,00."; "Salvar alterações" desabilitado. Com R$ 200,00 (o limite) o Salvar volta. |
+| 1c | Para menos (60 → 40) | ✅ "…os R$ 20,00 a menos entram na última parcela."; parcelas 75 + 85, "Pago R$ 40,00 · falta R$ 160,00". |
+| 1d | Parcela que chega a zero (40 → 125) | ✅ A 2ª parcela (85) sumiu; fica só "Receber em 11/01 · R$ 75,00" (sem "1ª de 2"); receita da venda corrigida para R$ 125,00 (uma só transação). |
+| 2 | Dívida sem data | ✅ Dívida de R$ 30 "Sem data prevista" (atendimento de 11/12, mais antigo que a parcela): na ficha e na lista "A receber" do Financeiro aparece depois da parcela de 11/01 ("Mais adiante" antes de "Sem data prevista"). Pagamento de R$ 50: quitou a parcela com data ("pago R$ 50,00 de R$ 200,00") e a sem data ficou em R$ 30. |
+| 3 | Data prevista no passado | ✅ `set_balance_due_date` com 01/12 → 400 "A data prevista não pode ser no passado"; com data vazia numa parcela → 400 "A parcela precisa de uma data prevista". |
+| 4 | Pacote com parcelas e R$ 0 pago na venda | ✅ Com R$ 0,00 a forma e a data do pagamento somem (fica só o aviso de que a diferença entra na última parcela); digitando R$ 10,00 voltam. Salvo com R$ 0: receita da venda removida, parcela única de R$ 200,00; reaberto, a seção "Pago na venda" mostra só o valor. |
+| — | F5 em `/pacote/editar` (bug antigo, avisado pela sessão principal) | Não reproduzido: recarregando a tela do pacote, depois de 5 s o nome ("Pacote 4x QA Manicure") e as sessões (4) estavam preenchidos. Pode depender de quanto o cache demora para carregar; não aberto como bug. |
+
+Limpeza: pagamento de R$ 50 e o pagamento errado do BUG-030 apagados, pacote excluído, conclusão do atendimento de 11/12 desfeita e atendimento cancelado. Conferido no banco: nenhuma transação desde 11/12, nenhuma acima de R$ 1.000, saldo da cliente vazio.
+
+Observação (baixa): ao concluir um atendimento de cliente que deve só a parcela do pacote, o aviso diz "Esta cliente já deve R$ 200,00 de outros atendimentos" (a dívida é do pacote, não de atendimentos).
