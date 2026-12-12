@@ -1312,3 +1312,20 @@ Web de produção (entry-9b109f94), conta de teste, cliente "QA Telefone Colado"
 Limpeza: pagamento de R$ 150 apagado, conclusão desfeita e os 2 atendimentos de 11/12 cancelados, pacote excluído. Conferido no banco: nenhum pacote da cliente, nenhuma transação desde 11/12, saldo vazio, atendimentos cancelados.
 
 Observação (baixa): na confirmação de pagamento para cliente que não deve e já tem crédito, o texto soma o crédito anterior como se fosse "a mais" ("Os R$ 60,00 a mais…" num pagamento de R$ 10,00). Sugestão: "Os R$ 10,00 ficam como crédito dela (ela fica com R$ 60,00 de crédito)."
+
+## Reteste: carregando pelo link, "não encontrado" com Voltar e texto do pagamento como crédito (commit 0cadd98) · 12/12/2026
+Web de produção (entry-ccf30f2a), conta de teste, cliente "QA Telefone Colado". As 3 observações baixas dos retestes 9081042 e 5fac0f2.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Pacote fora da cópia local (vendido pelo RPC), aberto pelo link | ✅ Amostras a cada 100 ms: "Carregando pacote…" e, em ~0,5 s, o formulário preenchido ("QA link pacote", 2 sessões, R$ 0,00). "Pacote não encontrado." não apareceu. |
+| 2a | `/pacote/editar?id=<id inválido>` | ✅ "Carregando pacote…" → em ~0,6 s "Pacote não encontrado." com botão "Voltar"; Voltar leva à Agenda (`/`). |
+| 2b | `/agendamento/<id inválido>` | ✅ "Carregando agendamento…" → "Agendamento não encontrado." com "Voltar"; Voltar leva à Agenda. |
+| 3 | Excluir pacote aberto pelo link | ✅ Depois de "Excluir pacote" o app vai para a Agenda (`/`), em vez de ficar na mensagem. |
+| 4a | Pagamento com cliente sem dívida e sem crédito (R$ 50) | ✅ "Pagamento como crédito — Ela não deve nada, então os R$ 50,00 ficam como crédito dela. Registrar mesmo assim?" |
+| 4b | Sem dívida e já com R$ 50 de crédito, pagamento de R$ 10 | ✅ "Pagamento como crédito — Ela não deve nada, então os R$ 10,00 ficam como crédito dela (com o que já tem, R$ 60,00). Registrar mesmo assim?"; cancelado, nada gravado. |
+| — | Sem internet, item na cópia local | Não testado: na web o app usa o NetInfo e não dá para simular falta de internet pelo navegador. Fica para o teste no celular em modo avião. |
+
+Limpeza: pacote excluído, pagamento de R$ 50 apagado. Conferido no banco: nenhum pacote da cliente, nenhuma transação desde 11/12, saldo vazio.
+
+**Status:** as 3 observações baixas (piscar de "Pacote não encontrado.", tela sem Voltar pelo link e texto do crédito) estão fechadas.
