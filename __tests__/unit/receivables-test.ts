@@ -59,6 +59,21 @@ describe('o que falta receber', () => {
     expect(packageReceivable(list, { id: 'p1', clientId: 'ana' })).toMatchObject({ total: 300, open: 150, paid: 150 });
   });
 
+  it('dívida sem data fica para depois das que têm data', () => {
+    const list = [
+      e(-40, 'divida', { occurredAt: '2026-11-01T12:00:00.000Z' }),
+      e(-60, 'pacote', { dueDate: '2027-03-10' }),
+      e(-20, 'uso_credito'),
+      e(70, 'pagamento'),
+    ];
+    // Pool: 70 − 20 = 50, que quita parte da parcela com data
+    const open = clientOpenItems(list, 'ana');
+    expect(open.map((i) => [i.dueDate, i.open])).toEqual([
+      ['2027-03-10', 10],
+      [undefined, 40],
+    ]);
+  });
+
   it('crédito guardado também abate a dívida', () => {
     const list = [e(-50, 'divida', { dueDate: '2027-01-05' }), e(20, 'credito')];
     expect(clientOpenItems(list, 'ana')[0].open).toBe(30);

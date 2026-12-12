@@ -1121,6 +1121,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       if (error) return fail(error);
       setPackages((list) => list.map((p) => (p.id === id ? toPackage(data) : p)));
+      // Com parcelas, o preço fica fixo: o banco ajustou as parcelas (da última para a primeira)
+      if (balanceEntries.some((e) => e.clientPackageId === id)) await refreshBalance(data.client_id);
       // A receita da venda foi refeita no banco: troca a antiga pela nova
       const { data: tx } = await supabase.from('transactions').select('*').eq('client_package_id', id);
       const fresh = (tx ?? []).map(toTransaction);

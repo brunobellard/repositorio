@@ -85,8 +85,8 @@ export interface OpenItem {
 
 /**
  * Dívidas e parcelas de uma cliente, com quanto falta de cada uma.
- * Os pagamentos (e o crédito guardado) quitam primeiro a mais antiga pela data prevista
- * (sem data: pela data em que surgiu, depois das que têm data no mesmo dia).
+ * Os pagamentos (e o crédito guardado) quitam primeiro as que têm data prevista, da mais
+ * próxima para a mais distante; as sem data vêm depois, da mais antiga para a mais nova.
  * A soma do que falta é sempre igual ao que ela deve no saldo.
  */
 export function clientOpenItems(entries: BalanceEntry[], clientId: string): OpenItem[] {
@@ -94,24 +94,26 @@ export function clientOpenItems(entries: BalanceEntry[], clientId: string): Open
   const debts = mine
     .filter((e) => DEBT_KINDS.includes(e.kind))
     .sort((a, b) => {
-      const ka = a.dueDate ?? a.occurredAt.slice(0, 10);
-      const kb = b.dueDate ?? b.occurredAt.slice(0, 10);
-      return ka.localeCompare(kb) || a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id);
+      if (!!a.dueDate !== !!b.dueDate) return a.dueDate ? -1 : 1;
+      return (
+        (a.dueDate ?? '').localeCompare(b.dueDate ?? '') ||
+        a.occurredAt.localeCompare(b.occurredAt) ||
+        a.id.localeCompare(b.id)
+      );
     });
   // Dinheiro e crédito disponíveis para quitar (pagamentos + crédito guardado − crédito usado)
   let pool = round(mine.filter((e) => !DEBT_KINDS.includes(e.kind)).reduce((t, e) => t + e.amount, 0));
   const items: OpenItem[] = [];
-  // Crédito desfeito depois de usado: vira um valor a receber sem data
-  if (pool < 0) {
-    items.push({ clientId, amount: -pool, open: -pool });
-    pool = 0;
-  }
+  // Crédito desfeito depois de usado: vira um valor a receber sem data (no fim da lista)
+  const undone = pool < 0 ? -pool : 0;
+  pool = Math.max(pool, 0);
   for (const e of debts) {
     const amount = round(-e.amount);
     const paid = Math.min(pool, amount);
     pool = round(pool - paid);
     items.push({ entry: e, clientId, amount, open: round(amount - paid), dueDate: e.dueDate });
   }
+  if (undone) items.push({ clientId, amount: undone, open: undone });
   return items.filter((i) => i.open > 0.004);
 }
 

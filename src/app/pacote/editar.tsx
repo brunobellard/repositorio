@@ -73,12 +73,10 @@ export default function EditarPacote() {
   const minSessions = Math.max(1, p.usedSessions + scheduled);
   const total = Number(sessions) || 0;
   const sessionsOk = total >= minSessions && total <= 99;
-  const canSave = !!name.trim() && sessionsOk && !saving;
   // Atendimentos (não cancelados) ligados ao pacote: com eles o pacote não pode sair
   const linked = appointments.filter((a) => a.clientPackageId === p.id && a.status !== 'cancelado');
   const sold = startOfDay(new Date(p.createdAt));
-  const paymentChanged =
-    paid !== p.totalPaid || method !== p.paymentMethod || !isSameDay(paidDay, new Date(p.paidAt));
+  const paymentChanged = paid !== p.totalPaid || method !== p.paymentMethod || !isSameDay(paidDay, new Date(p.paidAt));
   const fee = feeFor(paid, method, activeFees(profile));
   // Parcelas a receber (pacote vendido a receber ou com uma parte paga)
   const rec = packageReceivable(balanceEntries, p);
@@ -88,13 +86,29 @@ export default function EditarPacote() {
   const openById = new Map(clientOpenItems(balanceEntries, p.clientId).map((i) => [i.entry?.id, i.open]));
   const today = startOfDay(new Date());
   const editingParcel = parcels.find((e) => e.id === editingDue);
+  // Com parcelas, o preço fica fixo: o que muda no pago na venda sai das parcelas em aberto
+  // (da última para a primeira) ou entra na última
+  const price = p.totalPaid + rec.total;
+  const paidDiff = Math.round((paid - p.totalPaid) * 100) / 100;
+  const paidTooMuch = rec.total > 0 && paidDiff > rec.open + 0.004;
+  // Nada pago na venda: sem forma nem data de pagamento
+  const showPayment = !(rec.total > 0 && paid === 0);
+  const canSave = !!name.trim() && sessionsOk && !paidTooMuch && !saving;
 
   async function save() {
     if (!canSave) return;
     setSaving(true);
-    let ok = await updatePackage(p.id, { name: name.trim(), totalSessions: total, expiresAt });
+    let ok = await updatePackage(p.id, {
+      name: name.trim(),
+      totalSessions: total,
+      expiresAt,
+    });
     if (ok && paymentChanged) {
-      ok = await updatePackagePayment(p.id, { totalPaid: paid, paymentMethod: method, paidAt: paymentDateToISO(paidDay) });
+      ok = await updatePackagePayment(p.id, {
+        totalPaid: paid,
+        paymentMethod: method,
+        paidAt: paymentDateToISO(paidDay),
+      });
     }
     if (!ok) {
       setSaving(false);
@@ -116,7 +130,9 @@ export default function EditarPacote() {
     confirmAction(
       'Excluir pacote?',
       `O pacote e a receita da venda (${formatBRL(p.totalPaid)}) saem do Financeiro${
-        rec.total ? `, e as parcelas a receber saem do saldo da cliente${rec.paid ? ` (os ${formatBRL(rec.paid)} já pagos ficam como crédito dela)` : ''}` : ''
+        rec.total
+          ? `, e as parcelas a receber saem do saldo da cliente${rec.paid ? ` (os ${formatBRL(rec.paid)} já pagos ficam como crédito dela)` : ''}`
+          : ''
       }. Use quando o pacote foi vendido por engano ou devolvido. Não dá para desfazer.`,
       async () => {
         setSaving(true);
@@ -172,7 +188,7 @@ export default function EditarPacote() {
             <Card>
               <View className="flex-row justify-between">
                 <Text className="text-[14px] text-ink">Preço do pacote</Text>
-                <Text className="text-[14px] font-semibold text-ink">{formatBRL(p.totalPaid + rec.total)}</Text>
+                <Text className="text-[14px] font-semibold text-ink">{formatBRL(price)}</Text>
               </View>
               <View className="mt-1 flex-row justify-between">
                 <Text className="text-[13px] text-muted">Pago</Text>
@@ -206,7 +222,9 @@ export default function EditarPacote() {
                         </Text>
                       </View>
                       <Text className="text-[14px] font-semibold text-ink">{formatBRL(-e.amount)}</Text>
-                      {open > 0 ? <Ionicons name="calendar-outline" size={15} color={colors.muted} style={{ marginLeft: 8 }} /> : null}
+                      {open > 0 ? (
+                        <Ionicons name="calendar-outline" size={15} color={colors.muted} style={{ marginLeft: 8 }} />
+                      ) : null}
                     </Pressable>
                   );
                 })}
@@ -224,40 +242,61 @@ export default function EditarPacote() {
           value={formatBRL(paid)}
           onChangeText={(t) => setPaid(maskBRL(t).value)}
           keyboardType="number-pad"
-          className="rounded-2xl border border-line bg-surface px-4 py-3 text-[17px] font-semibold text-ink"
+          className={`rounded-2xl border bg-surface px-4 py-3 text-[17px] font-semibold text-ink ${
+            paidTooMuch ? 'border-[#B2474F]' : 'border-line'
+          }`}
         />
-
-        <SectionLabel>Forma de pagamento</SectionLabel>
-        <View className="flex-row flex-wrap">
-          {METHODS.map((m) => (
-            <Chip key={m} label={paymentLabels[m]} selected={method === m} onPress={() => setMethod(m)} />
-          ))}
-        </View>
-        {fee > 0 ? (
-          <Text className="text-[13px] text-muted">
-            Taxa da maquininha: {formatBRL(fee)} · você recebe {formatBRL(paid - fee)}
+        {rec.total > 0 && paidDiff !== 0 ? (
+          <Text className={`mt-1.5 text-[13px] leading-5 ${paidTooMuch ? 'text-[#B2474F]' : 'text-muted'}`}>
+            {paidTooMuch
+              ? `Falta receber só ${formatBRL(rec.open)} deste pacote, então o pago na venda pode ser no máximo ${formatBRL(p.totalPaid + rec.open)}.`
+              : paidDiff > 0
+                ? `O preço continua ${formatBRL(price)}: os ${formatBRL(paidDiff)} a mais saem das últimas parcelas.`
+                : `O preço continua ${formatBRL(price)}: os ${formatBRL(-paidDiff)} a menos entram na última parcela.`}
           </Text>
         ) : null}
 
-        <SectionLabel>Data do pagamento</SectionLabel>
-        <PaymentDatePicker value={paidDay} onChange={setPaidDay} />
-        <Text className="text-[13px] text-muted">
-          {paymentChanged ? 'Ao salvar, a receita do pacote no Financeiro é corrigida.' : 'A receita entra no Financeiro neste dia.'}
-        </Text>
+        {showPayment ? (
+          <>
+            <SectionLabel>Forma de pagamento</SectionLabel>
+            <View className="flex-row flex-wrap">
+              {METHODS.map((m) => (
+                <Chip key={m} label={paymentLabels[m]} selected={method === m} onPress={() => setMethod(m)} />
+              ))}
+            </View>
+            {fee > 0 ? (
+              <Text className="text-[13px] text-muted">
+                Taxa da maquininha: {formatBRL(fee)} · você recebe {formatBRL(paid - fee)}
+              </Text>
+            ) : null}
+
+            <SectionLabel>Data do pagamento</SectionLabel>
+            <PaymentDatePicker value={paidDay} onChange={setPaidDay} />
+            <Text className="text-[13px] text-muted">
+              {paymentChanged
+                ? 'Ao salvar, a receita do pacote no Financeiro é corrigida.'
+                : 'A receita entra no Financeiro neste dia.'}
+            </Text>
+          </>
+        ) : null}
 
         <SectionLabel>Validade</SectionLabel>
         <View className="flex-row flex-wrap">
           <Chip label="Sem validade" selected={!expiresAt} onPress={() => setExpiresAt(undefined)} />
           {VALIDITY.map((v) => {
             const date = toISODate(addDays(sold, v.days));
-            return <Chip key={v.days} label={v.label} selected={expiresAt === date} onPress={() => setExpiresAt(date)} />;
+            return (
+              <Chip key={v.days} label={v.label} selected={expiresAt === date} onPress={() => setExpiresAt(date)} />
+            );
           })}
           {expiresAt && !VALIDITY.some((v) => toISODate(addDays(sold, v.days)) === expiresAt) ? (
             <Chip label={`Atual: ${expiresAt.split('-').reverse().join('/')}`} selected onPress={() => {}} />
           ) : null}
         </View>
         <Text className="text-[13px] text-muted">
-          {expiresAt ? `Vence em ${expiresAt.split('-').reverse().join('/')} (contado da venda)` : 'O pacote não vence.'}
+          {expiresAt
+            ? `Vence em ${expiresAt.split('-').reverse().join('/')} (contado da venda)`
+            : 'O pacote não vence.'}
         </Text>
 
         <View className="mt-6">
@@ -281,8 +320,15 @@ export default function EditarPacote() {
         ) : null}
       </Sheet>
 
-      <View className="border-t border-line bg-surface px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
-        <Button title={saving ? 'Salvando…' : 'Salvar alterações'} loading={saving} onPress={save} disabled={!canSave} />
+      <View
+        className="border-t border-line bg-surface px-5 pt-3"
+        style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
+        <Button
+          title={saving ? 'Salvando…' : 'Salvar alterações'}
+          loading={saving}
+          onPress={save}
+          disabled={!canSave}
+        />
       </View>
     </HeaderKeyboardView>
   );
