@@ -3,6 +3,12 @@
     "name": "Bellaflow",
     "slug": "projeto_app_beleza",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5ce11fbb-b674-4ad1-8484-5a89b9af2b7e"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "projetoappbeleza",
