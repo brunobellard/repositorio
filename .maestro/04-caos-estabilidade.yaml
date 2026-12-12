@@ -36,8 +36,9 @@ tags:
     times: 5
     commands:
       - pressKey: home
-      - launchApp:
-          stopApp: false
+      # No Expo Go do Android, launchApp abre a tela inicial do Expo Go; o link do projeto traz o app de volta
+      # (como tocar nele na lista de recentes), sem recarregar
+      - openLink: ${APP_URL}
       - extendedWaitUntil:
           visible: "Agenda"
           timeout: 20000
@@ -95,8 +96,7 @@ tags:
       - tapOn: "Clientes"
       - tapOn: "Agenda"
 - pressKey: home
-- launchApp:
-    stopApp: false
+- openLink: ${APP_URL}
 - extendedWaitUntil:
     visible: "Agenda"
     timeout: 20000
