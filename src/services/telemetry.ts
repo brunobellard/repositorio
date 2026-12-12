@@ -18,10 +18,11 @@
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
 import type { ComponentType } from 'react';
-import { Platform } from 'react-native';
+import { LogBox, Platform } from 'react-native';
 import PostHog from 'posthog-react-native';
 
 import { isValidEventName, type EventProps } from '@/lib/analytics-props';
+import { POSTHOG_OFFLINE_LOG } from '@/lib/posthog-log';
 import { safeProps, scrubBreadcrumb, scrubEvent, scrubText } from '@/lib/telemetry-scrub';
 
 // Lidas por nome literal: o Expo só embute no app as variáveis escritas assim (process.env.EXPO_PUBLIC_…)
@@ -85,6 +86,7 @@ export function withPostHogLink<T extends { tags?: Record<string, unknown> }>(ev
 /** PostHog é criado só quando há login (ver identifyUser). */
 function getPostHog(): PostHog | null {
   if (posthog || !POSTHOG_KEY) return posthog;
+  if (__DEV__) LogBox.ignoreLogs([POSTHOG_OFFLINE_LOG]);
   posthog = new PostHog(POSTHOG_KEY, {
     host: POSTHOG_HOST,
     persistence: 'memory', // nada gravado no aparelho
