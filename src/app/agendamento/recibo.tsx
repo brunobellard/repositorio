@@ -65,7 +65,6 @@ export default function Comprovante() {
   const due = amountDue(appt, packages);
   // Antes de concluir ainda não houve pagamento: mostra só "Total"
   const done = appt.status === 'concluido';
-  const totalLabel = done ? 'Total pago' : 'Total';
   // Concluído: vale o que foi recebido de fato (desconto, acréscimo, gorjeta). Sem receita = não houve cobrança
   const paid = done ? (income?.amount ?? 0) : due;
   // Saldo da cliente movimentado por este atendimento
@@ -79,6 +78,8 @@ export default function Comprovante() {
     creditSaved ? { label: 'Guardado como crédito', value: formatBRL(creditSaved) } : null,
     debt ? { label: 'Fica para pagar depois', value: formatBRL(debt) } : null,
   ].filter((l): l is { label: string; value: string } => !!l);
+  // Com crédito ou valor pendente, "Total pago" confunde: mostra quanto foi pago na hora
+  const totalLabel = done ? (balanceLines.length ? 'Pago agora' : 'Total pago') : 'Total';
   const showTotal = !pkg || due > 0 || paid > 0;
   const noCharge = done && paid === 0 && !creditUsed && !debt;
   const priceLabel = (s: (typeof appt.services)[number]) =>

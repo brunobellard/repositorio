@@ -172,11 +172,24 @@ export default function AgendamentoDetalhe() {
         income ? `a receita de ${formatBRL(income.amount)} sai do Financeiro` : '',
         pkg ? 'a sessão volta para o saldo do pacote' : '',
       ].filter(Boolean);
+      // Crédito guardado, crédito usado e dívida deste atendimento são desfeitos: mostra como fica o saldo
+      // (se o crédito guardado aqui já foi usado em outro atendimento, a cliente passa a dever)
+      const net = Math.round(apptBalance.reduce((t, e) => t + e.amount, 0) * 100) / 100;
+      const after = Math.round((balance - net) * 100) / 100;
+      const afterText =
+        after < 0
+          ? `A cliente passa a dever ${formatBRL(-after)}`
+          : after > 0
+            ? `A cliente fica com ${formatBRL(after)} de crédito`
+            : 'O saldo da cliente fica zerado';
+      const nowText =
+        balance < 0 ? `hoje deve ${formatBRL(-balance)}` : balance > 0 ? `hoje tem ${formatBRL(balance)} de crédito` : 'hoje está zerado';
+      const balanceNote = net !== 0 ? ` ${afterText} (${nowText}).` : '';
       confirmAction(
         'Desfazer a conclusão?',
-        undo.length
+        (undo.length
           ? `O atendimento deixa de estar concluído e ${undo.join(' e ')}.`
-          : 'O atendimento deixa de estar concluído.',
+          : 'O atendimento deixa de estar concluído.') + balanceNote,
         () => changeStatus(s),
         'Desfazer',
       );

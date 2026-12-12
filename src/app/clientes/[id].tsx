@@ -42,6 +42,7 @@ export default function FichaCliente() {
   const history = appointments
     .filter((a) => a.clientId === client.id)
     .sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+  const thisYear = new Date().getFullYear();
   const done = history.filter((a) => a.status === 'concluido');
   const clientPackages = packages.filter((p) => p.clientId === client.id);
   // Sessões de pacote já foram pagas na venda: conta o valor do pacote e só os extras de cada sessão.
@@ -230,8 +231,14 @@ export default function FichaCliente() {
               key={a.id}
               onPress={() => router.push({ pathname: '/agendamento/[id]', params: { id: a.id } })}
               className={`flex-row items-center py-3 ${i ? 'border-t border-line' : ''}`}>
-              <View className="w-14">
-                <Text className="text-[14px] font-semibold text-ink">{formatDateShort(a.startsAt)}</Text>
+              <View className="w-16">
+                {/* Ano aparece quando não é o ano atual (a lista vai do mais novo ao mais antigo) */}
+                <Text className="text-[14px] font-semibold text-ink">
+                  {formatDateShort(a.startsAt)}
+                  {new Date(a.startsAt).getFullYear() !== thisYear
+                    ? `/${String(new Date(a.startsAt).getFullYear()).slice(2)}`
+                    : ''}
+                </Text>
                 <Text className="text-xs text-muted">{formatTime(a.startsAt)}</Text>
               </View>
               <View className="flex-1">
