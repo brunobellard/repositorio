@@ -42,8 +42,11 @@ test('"Novo agendamento" tocado 5 vezes seguidas abre uma janela só e fecha sem
   const errors = collectPageErrors(page);
   await openApp(page);
   const fab = page.getByRole('button', { name: 'Novo agendamento' }).last();
-  for (let i = 0; i < 5; i++) await fab.click({ delay: 0, force: true }).catch(() => {});
+  // Depois do 1º toque a janela cobre o botão: os toques seguintes têm prazo curto (não esperam o teste inteiro)
+  for (let i = 0; i < 5; i++) await fab.click({ delay: 0, force: true, timeout: 1_500 }).catch(() => {});
   await expect(page).toHaveURL(/agendamento\/novo/);
+  // Uma janela só: toques repetidos não empilham várias telas de "Novo agendamento"
+  await expect(page.getByRole('heading', { name: 'Novo agendamento' })).toHaveCount(1);
   // Voltar várias vezes rápido: termina na agenda, não numa tela vazia
   for (let i = 0; i < 6; i++) await page.goBack({ waitUntil: 'commit' }).catch(() => {});
   await page.goto('/');
