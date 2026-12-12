@@ -1198,3 +1198,17 @@ Observações:
 - **Corrigido (commit 040d7ab, publicado):** no passo 3.2 o console mostrava 13 erros 401. O app começava a carregar os dados da conta com a sessão aberta pelo link, e a página a encerrava no meio da carga. Agora o carregamento ignora a sessão em `/confirmar-email` e `/redefinir-senha`. Reteste com uma sessão falsa no navegador (sem conta real): antes, `/termos` gera 15 erros 401; depois, `/confirmar-email` e `/redefinir-senha` não fazem nenhuma requisição ao Supabase nem mostram erro (local e na produção `entry-5fb7b7a4…`); `/` continua carregando os dados. O fluxo completo com link real não foi refeito nesta versão.
 - (baixa) No Hotmail/Outlook, o botão "Confirmar e-mail" aparece como uma faixa de texto, sem o formato de botão (o Outlook ignora parte do estilo). O link funciona.
 - (ambiente) O navegador do Playwright guarda o login entre um teste e outro: a sessão aberta pelo link de nova senha ainda estava salva no teste da confirmação. Limpar o `localStorage` antes de cada teste.
+
+## Reteste: ajustes do saldo da cliente (commit 96715e9) · 12/12/2026
+
+Web de produção (`entry-5fb7b7a4…`), conta de teste, cliente fictícia "QA Telefone Colado", "QA Manicure" (R$ 50,00). Quatro atendimentos em 07/12 concluídos por "Concluir e receber": R$ 70 guardando R$ 20 de crédito; usando esse crédito (R$ 30 Pix); R$ 30 ficando devendo R$ 20; e R$ 50 exato.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Comprovante "Pago agora" | ✅ Crédito guardado: "Pago agora R$ 70,00 · Pix · Guardado como crédito R$ 20,00". Crédito usado: "Pago agora R$ 30,00 · Pix · Pago com crédito R$ 20,00". Pendente: "Pago agora R$ 30,00 · Pix · Fica para pagar depois R$ 20,00". Valor exato: continua "Total pago R$ 50,00 · Pix". O texto do WhatsApp segue igual ("💳 *Pago agora: R$ 30,00* (Pix)" / "💳 *Total pago: R$ 50,00* (Pix)"). |
+| 2 | Mensagem de "Desfazer a conclusão?" | ✅ Com o saldo em −R$ 20,00: no que guardou crédito, "A cliente passa a dever R$ 40,00 (hoje deve R$ 20,00)."; no que usou crédito e no que ficou devendo, "O saldo da cliente fica zerado (hoje deve R$ 20,00)."; no de valor exato, só a frase de antes ("…a receita de R$ 50,00 sai do Financeiro."). Depois de desfazer o que ficou devendo (saldo zerado), o que guardou crédito mostra exatamente "A cliente passa a dever R$ 20,00 (hoje está zerado)." |
+| 3 | Ano no histórico da ficha | ✅ Datas de 2027 aparecem com o ano ("19/11/27" … "08/01/27"), as de 2026 continuam sem ("25/12", "26/11"), e a ordem vai da mais nova para a mais antiga. |
+
+Sem mudança, de propósito: o nome "Crédito" da forma de pagamento (cartão) e a data do pagamento já vir em "Hoje".
+
+Limpeza: conclusões desfeitas e os 4 atendimentos cancelados; saldo da cliente vazio e nenhuma transação nova no Financeiro.
