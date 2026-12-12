@@ -286,6 +286,11 @@ export interface AppointmentChanges {
 
 interface Store {
   loading: boolean;
+  /**
+   * A busca no servidor desta abertura ainda não terminou (a tela já pode estar com a cópia
+   * do aparelho). Telas abertas por link usam para não dizer "não encontrado" cedo demais.
+   */
+  firstSync: boolean;
   /** A primeira carga falhou e não há cópia no aparelho: mostrar aviso com "Tentar de novo" */
   loadFailed: boolean;
   /** Tenta carregar os dados de novo depois de uma falha */
@@ -880,6 +885,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   // Conta já sincronizada com o servidor nesta abertura (para estender as séries sem fim)
   const [syncedFor, setSyncedFor] = useState<string | null>(null);
+  // Abertura já terminou de tentar o servidor (com ou sem sucesso, inclusive offline)
+  const [triedFor, setTriedFor] = useState<string | null>(null);
+  const firstSync = !!userId && triedFor !== userId;
 
   // Abertura do app: mostra o cache na hora, depois sincroniza com o Supabase
   useEffect(() => {
@@ -902,6 +910,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         loaded = await reload();
       }
       if (cancelled) return;
+      setTriedFor(userId);
       if (!cached && !loaded) {
         seeded.current = null; // na nova tentativa, refaz também os passos de conta nova
         setFailedFor(userId);
@@ -1002,6 +1011,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const store: Store = {
     loading,
+    firstSync,
     historyFrom,
     clientHistory,
     async ensureFullHistory() {

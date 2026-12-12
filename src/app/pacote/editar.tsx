@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,19 +31,25 @@ const toISODate = (d: Date) =>
 /** Corrige um pacote vendido (nome, sessões, validade e pagamento) ou exclui um vendido por engano. */
 export default function EditarPacote() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { packages, loading } = useStore();
+  const { packages, loading, firstSync } = useStore();
   const pkg = packages.find((p) => p.id === id);
   if (!pkg) {
     return (
       <View className="flex-1 items-center justify-center bg-bg">
-        {loading ? (
-          // Na web (link direto ou F5) os dados chegam depois de abrir a tela
+        {loading || firstSync ? (
+          // Na web (link direto ou F5) os dados chegam depois de abrir a tela; com a cópia do
+          // aparelho já na tela, espera também a busca no servidor (pacote vendido em outro lugar)
           <>
             <ActivityIndicator color={colors.primary} />
             <Text className="mt-3 text-muted">Carregando pacote…</Text>
           </>
         ) : (
-          <Text className="text-muted">Pacote não encontrado.</Text>
+          <>
+            <Text className="text-muted">Pacote não encontrado.</Text>
+            <View className="mt-4">
+              <Button title="Voltar" variant="secondary" onPress={closeModal} />
+            </View>
+          </>
         )}
       </View>
     );
@@ -153,7 +159,8 @@ function PackageForm({ pkg: p }: { pkg: ClientPackage }) {
           return;
         }
         notify('Pacote excluído');
-        router.back();
+        // Aberto por link não há tela anterior: vai para o início
+        closeModal();
       },
       'Excluir',
     );

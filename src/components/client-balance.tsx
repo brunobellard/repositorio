@@ -79,8 +79,10 @@ export function ClientBalance({ clientId }: { clientId: string }) {
     if (extra > 0) {
       // Valor acima do que ela deve: confirma antes (ex.: dígitos a mais no campo)
       confirmAction(
-        'Pagamento maior que a dívida',
-        `${balance < 0 ? `${formatBRL(amount)} é mais do que ela deve (${formatBRL(-balance)}).` : 'Ela não deve nada.'} Os ${formatBRL(extra)} a mais ficam como crédito dela. Registrar mesmo assim?`,
+        balance < 0 ? 'Pagamento maior que a dívida' : 'Pagamento como crédito',
+        balance < 0
+          ? `${formatBRL(amount)} é mais do que ela deve (${formatBRL(-balance)}). Os ${formatBRL(extra)} a mais ficam como crédito dela. Registrar mesmo assim?`
+          : `Ela não deve nada, então os ${formatBRL(amount)} ficam como crédito dela${balance > 0 ? ` (com o que já tem, ${formatBRL(extra)})` : ''}. Registrar mesmo assim?`,
         register,
         'Registrar',
       );
