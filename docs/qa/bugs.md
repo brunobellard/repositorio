@@ -1192,7 +1192,7 @@ O "Confirm email" (Sign In / Providers) estava desligado por decisão do usuári
 | 4 | Link inválido / sem parâmetros | ✅ `/confirmar-email?token_hash=x&type=email` → 403 e "Link inválido ou expirado"; sem parâmetros, a mesma tela sem chamar o servidor. |
 | 5 | Trocar e-mail | — Não se aplica: o app não tem a opção (só o modelo existe no Supabase). |
 
-A conta descartável (Hotmail) continua criada e confirmada; excluir pela tela (Ajustes › Dados do estúdio › Excluir minha conta) com a senha do usuário.
+Limpeza: a conta descartável (Hotmail) foi excluída pelo usuário na tela (Ajustes › Dados do estúdio › Excluir minha conta); conferido no painel do Supabase (Users, busca "hotmail": 0 usuários).
 
 Observações:
 - **Corrigido (commit 040d7ab, publicado):** no passo 3.2 o console mostrava 13 erros 401. O app começava a carregar os dados da conta com a sessão aberta pelo link, e a página a encerrava no meio da carga. Agora o carregamento ignora a sessão em `/confirmar-email` e `/redefinir-senha`. Reteste com uma sessão falsa no navegador (sem conta real): antes, `/termos` gera 15 erros 401; depois, `/confirmar-email` e `/redefinir-senha` não fazem nenhuma requisição ao Supabase nem mostram erro (local e na produção `entry-5fb7b7a4…`); `/` continua carregando os dados. O fluxo completo com link real não foi refeito nesta versão.
