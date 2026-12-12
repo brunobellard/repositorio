@@ -121,5 +121,21 @@ O que falta: os itens L1–L4 acima (limite de tempo e mensagem certa).
 | 7 | Links públicos sem internet: "Sem conexão com a internet · Tentar de novo". | `components/connection-error.tsx`, `app/agendar/[slug].tsx`, `app/confirmar/[token].tsx` |
 | 8 | Testes: Jest de resiliência (CT-RES-01 a 22), Playwright de caos na web (`e2e/`), Maestro CT-E2E-04 e CT-E2E-05 (`.maestro/`). | `__tests__/`, `e2e/`, `playwright.config.ts`, `.maestro/` |
 
-Não verificado ainda: testes Playwright "logado" (precisam que você entre na conta de testes) e os fluxos
-Maestro (precisam do celular/emulador). O teste em modo avião no celular continua pendente (CT-E2E-05).
+## Resultados dos testes (12/12/2026)
+
+| Teste | Onde rodou | Resultado |
+|-------|------------|-----------|
+| Jest de resiliência (CT-RES-01 a 22) + testes antigos | computador | 150 de 150 passaram |
+| Playwright público (5 testes) | Chrome, versão web | 5 de 5 passaram |
+| Playwright logado (5 testes: 60 trocas de aba, busca, "Novo agendamento" 5 vezes, modo offline, recarregar 5 vezes) | Chrome, conta "QA Estúdio" | 5 de 5 passaram |
+| Maestro CT-E2E-04 (abas, segundo plano 5 vezes, formulário, busca, "Novo agendamento", modo avião) | emulador Android (Android Studio) com Expo Go | passou do começo ao fim, sem tela de erro |
+
+Ajustes feitos nos próprios testes (o app estava certo):
+- Playwright: depois do 1º toque em "Novo agendamento" a janela cobre o botão; os toques seguintes têm prazo curto, e o teste confere que abre uma janela só.
+- Maestro: no Expo Go do Android, `launchApp` abre a tela inicial do Expo Go; a volta do segundo plano é feita pelo link do projeto.
+
+Observação baixa: no modo de desenvolvimento, sem internet, o PostHog mostra um aviso vermelho ("Error while flushing PostHog").
+Não aparece para a pessoa no app instalado e os dados são enviados quando a conexão volta.
+
+Pendente: abrir o app **instalado** já em modo avião (CT-E2E-05, `.maestro/build-instalado/abrir-em-modo-aviao.yaml`),
+com a nova versão do EAS e a conta de testes logada.
