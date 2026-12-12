@@ -650,6 +650,19 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-029 · Média · Editar "Pago na venda" muda o preço do pacote em vez do que falta
+**Onde:** tela do pacote (`/pacote/editar`), seção "Pago na venda", em pacote vendido com "Pagou uma parte"
+**Passos:**
+1. Vender um pacote de R$ 200,00 com "Pagou uma parte": R$ 50,00 no Pix e o resto (R$ 150,00) em 2 parcelas de R$ 75,00.
+2. Abrir o pacote e mudar o "Valor pago" (pago na venda) para R$ 60,00. Salvar.
+
+**Esperado:** o preço do pacote continua R$ 200,00 e o que falta cai para R$ 140,00 (corrigindo as parcelas), já que só mudou quanto ela pagou na hora; ou, se a intenção for outra, o app avisar que o preço vai mudar.
+**Obtido:** "Pacote atualizado"; a receita da venda vira R$ 60,00, mas o "Preço do pacote" passa a R$ 210,00 e o "Falta" continua R$ 116,68 (as parcelas não mudam). O cartão na ficha mostra "QA Manicure · R$ 210,00". Ou seja, a cliente passa a ter comprado um pacote de R$ 210 sem ninguém ter mudado o preço.
+**Correção sugerida:** ao mudar o pago na venda, manter o preço e recalcular as parcelas em aberto (ou pedir para escolher: "ajustar parcelas" × "mudar o preço").
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1213,3 +1226,28 @@ Web de produção (`entry-5fb7b7a4…`), conta de teste, cliente fictícia "QA T
 Sem mudança, de propósito: o nome "Crédito" da forma de pagamento (cartão) e a data do pagamento já vir em "Hoje".
 
 Limpeza: conclusões desfeitas e os 4 atendimentos cancelados; saldo da cliente vazio e nenhuma transação nova no Financeiro.
+
+## Regressão: pacote a receber e dívidas com data prevista (commit 8ca43d8) · 12/12/2026
+
+Web de produção (`entry-d47cfc10…`), conta de teste, cliente fictícia "QA Telefone Colado". Migração 20261217000000 rodada antes do deploy. Pacotes de 4 sessões de "QA Manicure" (R$ 200,00). Hoje = 12/12.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1a | Venda "A receber" 3x | ✅ "Como ela vai pagar?": Pago agora / A receber / Pagou uma parte. "Falta receber R$ 200,00"; parcelas De uma vez, 2x…12x; "Receber a 1ª parcela em" Em 7 dias / Em 30 dias / Outra data (calendário com o passado desabilitado). Prévia "1ª · 19/12 R$ 66,68 / 2ª · 19/01 R$ 66,66 / 3ª · 19/02 R$ 66,66" (centavos na 1ª). Rodapé "R$ 200,00 · falta R$ 200,00". Aviso: "Nada foi lançado no Financeiro ainda. Faltam R$ 200,00 para receber em 3 parcelas, a partir de 19/12." Nenhuma receita; 3 itens no saldo. |
+| 1b | Venda "Pagou uma parte" | ✅ R$ 0 e R$ 200 (o total) bloqueiam "Vender pacote" (com R$ 200: "Para pagamento completo, escolha 'Pago agora'"). R$ 50 Pix hoje + 2x em 30 dias: "R$ 50,00 foi lançado no Financeiro de hoje. Faltam R$ 150,00 para receber em 2 parcelas, a partir de 11/01."; receita R$ 50 em 12/12; parcelas de R$ 75 em 11/01 e 11/02. |
+| 2 | Ficha | ✅ "Deve R$ 350,00 · Próximo: R$ 66,68 em 19/12"; lista com "Receber em dd/mm · Pacote … · 1ª de 3 · R$ X"; tocar abre "Data prevista para receber" (Em 7 dias / Em 30 dias / Outra data) e a data muda na hora. Cartões dos pacotes: "Pago R$ 50,00 · falta R$ 150,00" / "Pago R$ 0,00 · falta R$ 200,00". Com atraso: "R$ 20,00 atrasado desde 10/12" e o item "Atrasado desde 10/12". |
+| 3 | Pagamento parcial | ✅ "+ Registrar pagamento" com R$ 100 (devia R$ 350): "Ainda faltam R$ 250,00"; quitou a parcela mais antiga (R$ 66,68) e a sobra ficou na seguinte: "1ª de 2 · pago R$ 33,32 de R$ 75,00 · R$ 41,68". |
+| 4 | Tela do pacote | ✅ Seção "A receber" com Preço / Pago / Falta; parcelas "Paga · prevista para 11/01", "Falta R$ 41,68", "Em aberto"; "Toque numa parcela para mudar a data". ❌ "Pago na venda": ver **BUG-029** (muda o preço). Excluir o pacote: aviso "…as parcelas a receber saem do saldo da cliente (os R$ 66,68 já pagos ficam como crédito dela)…"; as 3 parcelas saíram e o valor já pago foi reaplicado na parcela do outro pacote (saldo de −R$ 250 para −R$ 50). |
+| 5 | Concluir com "Fica devendo" | ✅ "Receber quando?": Sem data / Em 7 dias / Em 30 dias / Outra data; com Em 7 dias, "R$ 20,00 ficam pendentes na ficha da cliente, para receber em 19/12."; com R$ 0 e "Sem data", botão "Concluir" e o item aparece em "Sem data prevista · Atendimento de 07/12". |
+| 6 | Financeiro | ✅ Cartão "A receber de clientes R$ 220,00 · R$ 20,00 atrasado". Lista "A receber": Atrasados ("Desde 10/12 · Atendimento de 07/12"), Esta semana ("Em 19/12"), Mais adiante (parcelas), Sem data prevista. Tocar numa linha abre a ficha e a lista fecha. "Com crédito" não testado (nenhuma cliente com crédito no momento). |
+| 7 | Agenda | ✅ "1 pagamento atrasado · R$ 20,00" (atraso criado chamando `set_balance_due_date` com 10/12 pela sessão da conta); tocar abre o Financeiro com a lista aberta; voltar da ficha e trocar de aba não reabrem. |
+| 8 | Desfazer "fica devendo" | ✅ A dívida sai ("A cliente passa a dever R$ 200,00 (hoje deve R$ 220,00)"). |
+| — | Erros 400 | ✅ Monitor de `fetch` e da Resource Timing ligado durante todo o teste: nenhuma resposta 4xx do app (a única foi uma chamada minha sem id). Num teste anterior (05/12) apareceu `auth/v1/token` 400 (renovação de sessão), que pode ser o que a sessão principal viu. |
+
+Limpeza: pagamento apagado, os 2 pacotes excluídos (receitas da venda saem), conclusões desfeitas e os 2 atendimentos cancelados; saldo da cliente vazio e nenhuma transação nova.
+
+Observações (baixa):
+- Dívida "Sem data" é quitada primeiro e aparece no topo da lista, antes de itens com data mais antiga (o pagamento de R$ 100 quitou a dívida sem data e a de 19/12 antes da parcela de 11/01). Se a regra é "pela data prevista", vale definir onde entra o sem data.
+- `set_balance_due_date` aceita data passada pela API (só a tela bloqueia).
+- Na web, recarregar a página em `/financeiro?receber=…` reabre a lista "A receber" (o parâmetro fica no endereço e na aba).
+- Pacote vendido "A receber" mostra na tela do pacote "Pago na venda" com forma e data mesmo sem nada pago na venda.
