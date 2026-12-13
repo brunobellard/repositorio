@@ -1344,3 +1344,16 @@ Web de produção (entry-3f53c204), conta de teste. Cliente "QA Link Cliente", s
 Limpeza: os 2 agendamentos, os 2 serviços e a cliente de teste apagados pelo REST com a sessão da conta; conferido no banco que nenhum sobrou.
 
 Observação (baixa): no link de editar cliente, a primeira amostra (antes de 100 ms) mostrou o título "Nova cliente", sem formulário, e logo trocou para "Editar cliente · Carregando cliente…". Não dá para salvar nesse instante, então não há risco de duplicar; é só o título do cabeçalho que nasce como "Nova" antes de a tela ler o id. Nas telas de serviço e agendamento o título já nasce "Editar …".
+
+
+## Celular em modo avião (APK preview com o EAS Update de 36b85a9) · 13/12/2026
+Teste feito pelo usuário no celular; resultado repassado pela sessão principal. Fecha o item "Sem internet, item na cópia local" que ficou pendente no reteste 0cadd98.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Registrar pagamento (saldo da cliente) sem internet | ✅ Mostra "Sem conexão". |
+| 2 | Data prevista da dívida sem internet | ✅ Mostra "Sem conexão". |
+| 3 | Telas de edição abertas sem internet | ✅ Editar agendamento, Editar dados da cliente, Editar pacote e Editar serviço (Ajustes > Serviços e preços) abrem preenchidas em poucos segundos, sem ficar em "Carregando…" e sem "não encontrado". |
+| 4 | Ao reconectar | ✅ Volta a sincronizar. |
+
+**Status:** nenhum bug novo. Continua sem registro a conferência em Ajustes de "Versão 1.0.0 · atualizado em …".
