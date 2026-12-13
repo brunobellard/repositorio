@@ -1355,5 +1355,6 @@ Teste feito pelo usuário no celular; resultado repassado pela sessão principal
 | 2 | Data prevista da dívida sem internet | ✅ Mostra "Sem conexão". |
 | 3 | Telas de edição abertas sem internet | ✅ Editar agendamento, Editar dados da cliente, Editar pacote e Editar serviço (Ajustes > Serviços e preços) abrem preenchidas em poucos segundos, sem ficar em "Carregando…" e sem "não encontrado". |
 | 4 | Ao reconectar | ✅ Volta a sincronizar. |
+| 5 | Ajustes, rodapé com a versão | ✅ "Versão 1.0.0 · atualizado em 12/12" (conferido pelo usuário em 13/12/2026), condizente com o EAS Update de 36b85a9 publicado em 12/12. |
 
-**Status:** nenhum bug novo. Continua sem registro a conferência em Ajustes de "Versão 1.0.0 · atualizado em …".
+**Status:** nenhum bug novo. Os testes no celular que estavam pendentes (modo avião e versão em Ajustes) estão concluídos.
