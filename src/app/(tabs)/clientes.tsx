@@ -1,12 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { ExportClientsSheet } from '@/components/export-sheets';
 import { ClientsSkeleton } from '@/components/skeleton';
 import { Avatar, EmptyState, Fab, Screen, ScreenTitle, SearchBar } from '@/components/ui';
+import { FichaCliente } from '@/components/client-file';
+import { type ClientRowData, ClientsTable, SidePanelFrame } from '@/components/desktop/clients-table';
+import { balancesByClient } from '@/lib/balance';
 import { useStore } from '@/data/store';
+import { useDesktop } from '@/hooks/useDesktop';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { requireFeature } from '@/lib/upgrade';
 import { notify } from '@/lib/confirm';
@@ -53,7 +57,7 @@ function WhatsAppButton({ onPress, disabled }: { onPress: () => void; disabled?:
 }
 
 export default function ClientesScreen() {
-  const { clients: allClients, appointments, clientHistory, profile, templates, loading, refresh } = useStore();
+  const { clients: allClients, appointments, clientHistory, profile, templates, loading, refresh, balanceEntries } = useStore();
   // Clientes removidas (só histórico) não aparecem na lista, na contagem nem no retorno
   const clients = useMemo(() => allClients.filter((c) => !c.removed), [allClients]);
   const access = usePlanAccess();
@@ -61,7 +65,14 @@ export default function ClientesScreen() {
   const refreshControl = (
     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
   );
-  const [query, setQuery] = useState('');
+  // ?q= (busca da barra de cima no computador) já abre a lista filtrada
+  const { q: qParam } = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(qParam ?? '');
+  const [lastQ, setLastQ] = useState(qParam);
+  if (lastQ !== qParam) {
+    setLastQ(qParam);
+    setQuery(qParam ?? '');
+  }
   const [filter, setFilter] = useState<Filter>('todas');
   const [exporting, setExporting] = useState(false);
 
@@ -111,9 +122,48 @@ export default function ClientesScreen() {
     }
   }
 
-  const open = (id: string) => router.push({ pathname: '/clientes/[id]', params: { id } });
-  const rowClass = (index: number, length: number) =>
-    `flex-row items-center bg-surface px-4 py-3 active:bg-bg ${
+  // Computador: a ficha abre ao lado da lista
+  const desktop = useDesktop();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const open = (id: string) =>
+    desktop ? setSelectedId(id) : router.push({ pathname: '/clientes/[id]', params: { id } });
+  const showFile = desktop && !!selectedId && clients.some((c) => c.id === selectedId);
+  useEffect(() => {
+    if (!showFile || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedId(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showFile]);
+  const withFile = (list: ReactNode) =>
+    desktop ? (
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <View style={{ flex: 1, minWidth: 0 }}>{list}</View>
+        {showFile && selectedId ? (
+          <SidePanelFrame onClose={() => setSelectedId(null)}>
+            <FichaCliente key={selectedId} id={selectedId} onGone={() => setSelectedId(null)} />
+          </SidePanelFrame>
+        ) : null}
+      </View>
+    ) : (
+      list
+    );
+  // Tabela do computador: atendimentos concluídos e saldo de cada cliente
+  const tableRows = useMemo((): ClientRowData[] => {
+    if (!desktop) return [];
+    const visits = new Map<string, number>();
+    for (const a of appointments) if (a.status === 'concluido') visits.set(a.clientId, (visits.get(a.clientId) ?? 0) + 1);
+    const balances = balancesByClient(balanceEntries);
+    return clients.map((c) => ({
+      client: c,
+      lastVisit: lastVisits.get(c.id),
+      visits: visits.get(c.id) ?? 0,
+      balance: balances.get(c.id) ?? 0,
+    }));
+  }, [desktop, appointments, clients, balanceEntries, lastVisits]);
+  const rowClass = (index: number, length: number, id?: string) =>
+    `flex-row items-center ${desktop && id === selectedId ? 'bg-primary-soft' : 'bg-surface'} px-4 py-3 active:bg-bg ${
       index === 0 ? 'rounded-t-card' : 'border-t border-line'
     } ${index === length - 1 ? 'rounded-b-card' : ''}`;
 
@@ -169,7 +219,7 @@ export default function ClientesScreen() {
 
   if (filter === 'retorno') {
     const list = recall.filter((r) => matches(r.client));
-    return (
+    return withFile(
       <Screen>
         <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={exportButton} />
         <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
@@ -188,7 +238,7 @@ export default function ClientesScreen() {
             />
           }
           renderItem={({ item: r, index }) => (
-            <Pressable accessibilityRole="button" onPress={() => open(r.client.id)} className={rowClass(index, list.length)}>
+            <Pressable accessibilityRole="button" onPress={() => open(r.client.id)} className={rowClass(index, list.length, r.client.id)}>
               <Avatar name={r.client.name} />
               <View className="ml-3 flex-1">
                 <Text className="text-[15px] font-semibold text-ink">{r.client.name}</Text>
@@ -217,7 +267,7 @@ export default function ClientesScreen() {
 
   if (filter === 'aniversario') {
     const list = birthdays.filter((b) => matches(b.client));
-    return (
+    return withFile(
       <Screen>
         <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={exportButton} />
         <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
@@ -230,7 +280,7 @@ export default function ClientesScreen() {
           ListHeaderComponent={header}
           ListEmptyComponent={<EmptyState icon="gift-outline" text="Nenhuma aniversariante este mês" />}
           renderItem={({ item: b, index }) => (
-            <Pressable accessibilityRole="button" onPress={() => open(b.client.id)} className={rowClass(index, list.length)}>
+            <Pressable accessibilityRole="button" onPress={() => open(b.client.id)} className={rowClass(index, list.length, b.client.id)}>
               <View
                 className={`h-10 w-10 items-center justify-center rounded-full ${
                   b.isToday ? 'bg-primary' : 'bg-primary-soft'
@@ -261,11 +311,30 @@ export default function ClientesScreen() {
   }
 
   const list = clients.filter(matches).sort((a, b) => a.name.localeCompare(b.name));
-  return (
+  return withFile(
     <Screen>
       <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={exportButton} />
       <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
       <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
+      {desktop ? (
+        <View className="flex-1 px-5 pb-5">
+          {header}
+          <ClientsTable
+            rows={tableRows.filter((r) => matches(r.client))}
+            selectedId={selectedId}
+            onOpen={open}
+            empty={
+              <EmptyState
+                icon="people-outline"
+                text={query.trim() ? 'Nenhuma cliente encontrada' : 'Nenhuma cliente cadastrada ainda'}
+                subtitle={query.trim() ? `Nada com "${query.trim()}".` : undefined}
+                actionLabel="Cadastrar nova cliente"
+                onAction={() => router.push({ pathname: '/clientes/nova', params: { name: /\d/.test(query) ? '' : query.trim() } })}
+              />
+            }
+          />
+        </View>
+      ) : (
       <FlatList
         data={list}
         keyExtractor={(c) => c.id}
@@ -284,7 +353,7 @@ export default function ClientesScreen() {
         renderItem={({ item: c, index }) => {
           const last = lastVisit(c.id);
           return (
-            <Pressable accessibilityRole="button" onPress={() => open(c.id)} className={rowClass(index, list.length)}>
+            <Pressable accessibilityRole="button" onPress={() => open(c.id)} className={rowClass(index, list.length, c.id)}>
               <Avatar name={c.name} />
               <View className="ml-3 flex-1">
                 <Text className="text-[15px] font-semibold text-ink">{c.name}</Text>
@@ -298,6 +367,7 @@ export default function ClientesScreen() {
           );
         }}
       />
+      )}
       {/* Nova cliente: sempre à mão, como o "+" da Agenda */}
       <Fab label="Nova cliente" onPress={() => router.push('/clientes/nova')} />
     </Screen>

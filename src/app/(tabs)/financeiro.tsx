@@ -6,6 +6,8 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { ExportFinanceSheet } from '@/components/export-sheets';
 import { BalanceSummary } from '@/components/balance-summary';
 import { TeamCommissions } from '@/components/team-commissions';
+import { FinanceChart, TransactionsTable } from '@/components/desktop/finance-desktop';
+import { useDesktop } from '@/hooks/useDesktop';
 import { FinanceSkeleton } from '@/components/skeleton';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 import { Card, EmptyState, Fab, Screen, ScreenTitle, SectionLabel, Segmented } from '@/components/ui';
@@ -13,7 +15,7 @@ import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { requireFeature } from '@/lib/upgrade';
 import { confirmAction, notify } from '@/lib/confirm';
-import { formatDateShort, formatTime, MONTHS, startOfDay, startOfWeek } from '@/lib/dates';
+import { addDays, formatDateShort, formatTime, MONTHS, startOfDay, startOfWeek } from '@/lib/dates';
 import { formatBRL } from '@/lib/format';
 import { colors, paymentLabels } from '@/theme/colors';
 
@@ -25,6 +27,7 @@ function Stat({
   tone,
   hint,
   count,
+  wide,
 }: {
   label: string;
   value: number;
@@ -32,9 +35,11 @@ function Stat({
   hint?: string;
   /** Mostra o número puro (ex.: quantidade), sem R$ */
   count?: boolean;
+  /** Computador: quatro cartões numa linha */
+  wide?: boolean;
 }) {
   return (
-    <Card className="mb-3 w-[48%]">
+    <Card className={`mb-3 ${wide ? 'flex-1' : 'w-[48%]'}`}>
       <Text className="text-xs text-muted">{label}</Text>
       <Text
         className="mt-1 text-lg font-bold"
@@ -56,6 +61,8 @@ export default function FinanceiroScreen() {
     }, 'Excluir');
   }
   const access = usePlanAccess();
+  // Computador: cartões numa linha, gráfico, tabela e a coluna do saldo/equipe ao lado
+  const desktop = useDesktop();
   const { refreshing, onRefresh } = usePullToRefresh(refresh);
   const [period, setPeriod] = useState<Period>('mes');
   // Mês mostrado (0 = este mês, -1 = mês passado…): UX-11
@@ -135,6 +142,15 @@ export default function FinanceiroScreen() {
           <Ionicons name="ticket-outline" size={14} color={colors.ink} />
           <Text className="ml-1 text-[13px] font-semibold text-ink">Vender pacote</Text>
         </Pressable>
+        {desktop ? (
+          <Pressable accessibilityRole="button"
+            onPress={() => router.push('/financeiro/despesa')}
+            accessibilityLabel="Lançar despesa"
+            className="flex-row items-center rounded-full border border-line bg-surface px-3 py-1.5 active:opacity-70">
+            <Ionicons name="remove-circle-outline" size={14} color={colors.ink} />
+            <Text className="ml-1 text-[13px] font-semibold text-ink">Lançar despesa</Text>
+          </Pressable>
+        ) : null}
       </View>
       <ExportFinanceSheet visible={exporting} onClose={() => setExporting(false)} />
       {loading ? (
@@ -142,7 +158,7 @@ export default function FinanceiroScreen() {
       ) : (
       <ScrollView
         // Espaço para o botão "+ Despesa" não cobrir o último valor da lista
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 150 }}
+        contentContainerStyle={{ paddingHorizontal: desktop ? 24 : 20, paddingBottom: desktop ? 40 : 150 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
         }>
@@ -186,17 +202,45 @@ export default function FinanceiroScreen() {
           </View>
         ) : null}
 
-        <View className="flex-row flex-wrap justify-between">
-          <Stat label={`Faturamento ${periodLabel}`} value={income} />
-          <Stat label={`Despesas ${periodLabel}`} value={expense} tone="neg" />
+        <View className={desktop ? 'flex-row gap-3' : 'flex-row flex-wrap justify-between'}>
+          <Stat wide={desktop} label={`Faturamento ${periodLabel}`} value={income} />
+          <Stat wide={desktop} label={`Despesas ${periodLabel}`} value={expense} tone="neg" />
           <Stat
+            wide={desktop}
             label="Lucro líquido real"
             value={net}
             tone={net >= 0 ? 'pos' : 'neg'}
             hint={fees ? `já sem ${formatBRL(fees)} de taxas` : undefined}
           />
-          <Stat label="Atendimentos pagos" value={served} count />
+          <Stat wide={desktop} label="Atendimentos pagos" value={served} count />
         </View>
+
+        {desktop ? (
+          <View className="mt-1">
+            {/* Saldo das clientes e equipe (cada um só aparece quando tem o que mostrar) */}
+            <BalanceSummary />
+            <TeamCommissions
+              from={from}
+              to={isCurrentMonth ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : monthEnd}
+              periodLabel={periodLabel}
+              isCurrentMonth={isCurrentMonth}
+            />
+            <View className="mt-4">
+              <FinanceChart
+                transactions={filtered}
+                from={from}
+                to={activePeriod === 'semana' ? addDays(startOfWeek(now), 7) : activePeriod === 'hoje' ? addDays(today, 1) : monthEnd}
+              />
+              <TransactionsTable
+                transactions={filtered}
+                clientOf={clientOf}
+                onRemoveExpense={(t) => removeExpense(t.id, t.description || t.category, t.amount)}
+                emptyText={isCurrentMonth ? 'Nenhuma movimentação registrada neste período' : 'Nenhuma movimentação neste mês'}
+              />
+            </View>
+          </View>
+        ) : (
+        <>
 
         {/* Saldo das clientes: o que ainda vão pagar e o crédito que têm guardado */}
         <BalanceSummary />
@@ -269,9 +313,13 @@ export default function FinanceiroScreen() {
             />
           )}
         </View>
+        </>
+        )}
       </ScrollView>
       )}
-      <Fab icon="add" text="Despesa" label="Lançar despesa" onPress={() => router.push('/financeiro/despesa')} />
+      {desktop ? null : (
+        <Fab icon="add" text="Despesa" label="Lançar despesa" onPress={() => router.push('/financeiro/despesa')} />
+      )}
     </Screen>
   );
 }

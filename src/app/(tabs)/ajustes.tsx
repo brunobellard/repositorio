@@ -8,6 +8,7 @@ import { shareBookingLink, useBookingLink } from '@/components/share-link-button
 import { useTheme } from '@/context/ThemeContext';
 import { Avatar, Card, Screen, ScreenTitle, SectionLabel, Toggle } from '@/components/ui';
 import { useStore } from '@/data/store';
+import { useDesktop } from '@/hooks/useDesktop';
 import { useState } from 'react';
 
 import { useAuth } from '@/data/auth';
@@ -77,6 +78,7 @@ const EXAMPLE_EXTRAS =
   ' Para tirar tudo depois, use Ajustes > Remover dados de exemplo.';
 
 export default function AjustesScreen() {
+  const desktop = useDesktop();
   const bookingLink = useBookingLink();
   // Cor escolhida (sem o ajuste de contraste), para achar o nome da paleta (BUG-018)
   const { chosenColor } = useTheme();
@@ -198,6 +200,9 @@ export default function AjustesScreen() {
           </View>
         </Pressable>
 
+        {/* Computador: as seções em duas colunas */}
+        <View style={desktop ? { flexDirection: 'row', gap: 20, alignItems: 'flex-start' } : undefined}>
+        <View style={desktop ? { flex: 1 } : undefined}>
         <SectionLabel>Estúdio</SectionLabel>
         <Card className="py-1">
           <Row icon="storefront-outline" label="Dados do estúdio" href="/ajustes/estudio" />
@@ -269,6 +274,8 @@ export default function AjustesScreen() {
           />
         </Card>
 
+        </View>
+        <View style={desktop ? { flex: 1 } : undefined}>
         <SectionLabel>Notificações</SectionLabel>
         <Card className="py-1">
           <View className="flex-row items-center py-3">
@@ -376,6 +383,8 @@ export default function AjustesScreen() {
             }
           />
         </Card>
+        </View>
+        </View>
         <Text className="mt-4 text-center text-xs text-muted">{appVersionLabel()}</Text>
       </ScrollView>
     </Screen>

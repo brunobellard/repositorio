@@ -5,6 +5,7 @@ import type { ColorValue } from 'react-native';
 
 import { pendingOnlineRequests } from '@/components/agenda/online-requests';
 import { useStore } from '@/data/store';
+import { useDesktop } from '@/hooks/useDesktop';
 import { colors } from '@/theme/colors';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -20,16 +21,20 @@ export default function TabsLayout() {
   // Pedidos pelo link esperando resposta: número no ícone da Agenda (UX-07)
   const { appointments } = useStore();
   const pending = pendingOnlineRequests(appointments).length;
+  // Computador: a navegação fica no menu lateral (sem a barra de abas de baixo)
+  const desktop = useDesktop();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primaryDark,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.line,
-        },
+        tabBarStyle: desktop
+          ? { display: 'none' }
+          : {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.line,
+            },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}>
       <Tabs.Screen
@@ -53,6 +58,8 @@ export default function TabsLayout() {
         name="ajustes"
         options={{ title: 'Ajustes', tabBarIcon: icon('settings-outline', 'settings') }}
       />
+      {/* Só no computador (pelo menu lateral): no celular não vira aba */}
+      <Tabs.Screen name="hoje" options={{ title: 'Hoje', tabBarItemStyle: { display: 'none' } }} />
     </Tabs>
   );
 }

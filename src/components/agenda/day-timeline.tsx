@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, Text, View } from 'react-native';
+import { type ReactNode, useRef, useState } from 'react';
+import { Platform, Pressable, type StyleProp, Text, View, type ViewStyle } from 'react-native';
 
 import { StatusPill } from '@/components/ui';
 import { formatTime, hmToMinutes, isSameDay, minutesOfDay, startOfDay } from '@/lib/dates';
@@ -18,7 +19,79 @@ const STATUS_ICON = {
 } as const;
 
 const HOUR_HEIGHT = 76;
-const LABEL_WIDTH = 52;
+/** Arrastar no computador: encaixa de 15 em 15 minutos */
+const DRAG_STEP_MIN = 15;
+const snapMinutes = (dy: number) => Math.round((dy / HOUR_HEIGHT) * 60 / DRAG_STEP_MIN) * DRAG_STEP_MIN;
+
+/**
+ * Cartão que dá para arrastar para cima/baixo com o mouse (computador) e soltar num novo horário.
+ * Um clique sem arrastar continua abrindo o atendimento.
+ */
+function DragShell({
+  enabled,
+  startMin,
+  onDrop,
+  justDragged,
+  style,
+  children,
+}: {
+  enabled: boolean;
+  startMin: number;
+  onDrop: (deltaMinutes: number) => void;
+  justDragged: { current: boolean };
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const [delta, setDelta] = useState(0);
+  if (!enabled) return <View style={style} pointerEvents="box-none">{children}</View>;
+  const onPointerDown = (e: { nativeEvent: { clientY: number; button?: number; preventDefault?: () => void } }) => {
+    if (e.nativeEvent.button) return;
+    const startY = e.nativeEvent.clientY;
+    let moved = false;
+    let last = 0;
+    const move = (ev: PointerEvent) => {
+      const dy = ev.clientY - startY;
+      if (Math.abs(dy) > 6) moved = true;
+      if (!moved) return;
+      ev.preventDefault();
+      last = snapMinutes(dy);
+      setDelta(last);
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up, true);
+      setDelta(0);
+      if (!moved) return;
+      // O clique que vem depois de soltar não abre o atendimento
+      justDragged.current = true;
+      setTimeout(() => (justDragged.current = false), 80);
+      if (last) onDrop(last);
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up, true);
+  };
+  const newStart = startMin + delta;
+  return (
+    <View
+      style={[
+        style,
+        { cursor: 'grab', userSelect: 'none' } as ViewStyle,
+        delta ? { transform: [{ translateY: (delta / 60) * HOUR_HEIGHT }], zIndex: 20, opacity: 0.9 } : null,
+      ]}
+      pointerEvents="box-none"
+      {...({ onPointerDown } as object)}>
+      {children}
+      {delta ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: -22, left: 6 }} className="rounded-md bg-ink px-1.5 py-0.5">
+          <Text className="text-[11px] font-bold text-white">
+            {String(Math.floor(newStart / 60)).padStart(2, '0')}:{String(((newStart % 60) + 60) % 60).padStart(2, '0')}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+const LABEL_COLUMN = 52;
 
 interface Props {
   day: Date;
@@ -37,6 +110,16 @@ interface Props {
   travelBufferMinutes?: number;
   /** Equipe: nome e cor de quem atende (sem equipe, não mostra) */
   professionalOf?: (a: Appointment) => { name: string; color: string } | undefined;
+  /** Faixa de horas fixa (minutos): colunas lado a lado ficam alinhadas */
+  range?: [number, number];
+  /** Sem a coluna das horas (colunas da equipe depois da primeira) */
+  hideLabels?: boolean;
+  /** Sem margem lateral (dentro de colunas) */
+  flush?: boolean;
+  /** Atendimento aberto no painel ao lado (computador) */
+  selectedId?: string;
+  /** Computador: arrastou o cartão e soltou (minutos a mover, múltiplo de 15) */
+  onDragAppointment?: (a: Appointment, deltaMinutes: number) => void;
 }
 
 /** Distribui itens sobrepostos lado a lado. */
@@ -77,7 +160,14 @@ export function DayTimeline({
   onPressSlot,
   travelBufferMinutes = 0,
   professionalOf,
+  range,
+  hideLabels,
+  flush,
+  selectedId,
+  onDragAppointment,
 }: Props) {
+  const justDragged = useRef(false);
+  const LABEL_WIDTH = hideLabels ? 0 : LABEL_COLUMN;
   // Minutos dentro deste dia (0 a 24h): o que começa na véspera ou termina depois da meia-noite
   // fica cortado na borda do dia, em vez de virar uma altura negativa
   const dayStartMs = startOfDay(day).getTime();
@@ -95,6 +185,7 @@ export function DayTimeline({
     startMin = Math.min(startMin, Math.floor(mins(a.startsAt) / 60) * 60);
     endMin = Math.max(endMin, Math.min(24 * 60, Math.ceil((mins(a.endsAt) + travelOf(a)) / 60) * 60));
   }
+  if (range) [startMin, endMin] = range;
   const hourMarks: number[] = [];
   for (let m = startMin; m < endMin; m += 60) hourMarks.push(m);
   const height = ((endMin - startMin) / 60) * HOUR_HEIGHT;
@@ -124,12 +215,12 @@ export function DayTimeline({
   ).map(({ item, col, cols }) => ({ item: item.a, col, cols }));
 
   return (
-    <View style={{ height: height + 16 }} className="mx-4 mt-2">
+    <View style={{ height: height + 16 }} className={flush ? 'mt-2' : 'mx-4 mt-2'}>
       {/* Linhas das horas (tocar cria agendamento naquele horário) */}
       {hourMarks.map((m) => (
         <View key={m} style={{ position: 'absolute', top: y(m), left: 0, right: 0, height: HOUR_HEIGHT }}>
           <View className="flex-row">
-            <Text style={{ width: LABEL_WIDTH }} className="-mt-2 text-xs text-muted">
+            <Text style={{ width: LABEL_WIDTH, opacity: hideLabels ? 0 : 1 }} className="-mt-2 text-xs text-muted">
               {String(m / 60).padStart(2, '0')}:00
             </Text>
             <View className="h-px flex-1 bg-line" />
@@ -143,7 +234,7 @@ export function DayTimeline({
 
       {/* Linha final: hora em que o dia termina (ex: 16:00 no sábado) */}
       <View pointerEvents="none" style={{ position: 'absolute', top: y(endMin), left: 0, right: 0 }} className="flex-row">
-        <Text style={{ width: LABEL_WIDTH }} className="-mt-2 text-xs text-muted">
+        <Text style={{ width: LABEL_WIDTH, opacity: hideLabels ? 0 : 1 }} className="-mt-2 text-xs text-muted">
           {String(endMin / 60).padStart(2, '0')}:00
         </Text>
         <View className="h-px flex-1 bg-line" />
@@ -230,22 +321,27 @@ export function DayTimeline({
         const cancelled = a.status === 'cancelado';
         const pro = professionalOf?.(a);
         return (
-          <View
+          <DragShell
             key={a.id}
+            enabled={Platform.OS === 'web' && !!onDragAppointment && (a.status === 'pendente' || a.status === 'confirmado')}
+            startMin={mins(a.startsAt)}
+            onDrop={(d) => onDragAppointment?.(a, d)}
+            justDragged={justDragged}
             style={{
               position: 'absolute',
               top: top + 1,
               height: h - 2,
               left: LABEL_WIDTH,
               right: 0,
-            }}
-            pointerEvents="box-none">
+            }}>
             <View style={{ flexDirection: 'row', height: '100%' }} pointerEvents="box-none">
               <View style={{ flex: col }} pointerEvents="none" />
               <Pressable accessibilityRole="button"
                 accessibilityLabel={`${client?.name ?? 'Cliente'}, ${formatTime(a.startsAt)}, ${a.services.map((s) => s.name).join(' + ')}, ${st.label}${pro ? `, com ${pro.name}` : ''}`}
-                onPress={() => onPressAppointment(a)}
-                style={{ flex: 1, backgroundColor: cancelled ? '#FBFAFA' : colors.surface, opacity: cancelled ? 0.7 : 1 }}
+                onPress={() => {
+                  if (!justDragged.current) onPressAppointment(a);
+                }}
+                style={{ flex: 1, backgroundColor: cancelled ? '#FBFAFA' : colors.surface, opacity: cancelled ? 0.7 : 1, ...(a.id === selectedId ? { borderColor: colors.primary, borderWidth: 2 } : null) }}
                 className="mx-0.5 flex-row overflow-hidden rounded-xl border border-line active:opacity-70">
                 <View style={{ width: 4, backgroundColor: st.color }} />
                 <View className="flex-1 px-2.5 py-1.5">
@@ -301,7 +397,7 @@ export function DayTimeline({
               </Pressable>
               <View style={{ flex: cols - col - 1 }} pointerEvents="none" />
             </View>
-          </View>
+          </DragShell>
         );
       })}
 

@@ -5,7 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListSkeleton } from '@/components/skeleton';
 import { Avatar, Button, Toggle } from '@/components/ui';
+import { TeamHoursGrid } from '@/components/desktop/team-hours-grid';
 import { useStore } from '@/data/store';
+import { useDesktop } from '@/hooks/useDesktop';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { confirmAction } from '@/lib/confirm';
 import { requireFeature } from '@/lib/upgrade';
@@ -17,6 +19,7 @@ export default function EquipeScreen() {
   const access = usePlanAccess();
   const insets = useSafeAreaInsets();
   const canTeam = access.has('multiProfessional');
+  const desktop = useDesktop();
 
   if (loading) return <ListSkeleton rows={4} />;
 
@@ -114,6 +117,8 @@ export default function EquipeScreen() {
           No link de agendamento, a cliente escolhe com quem quer ser atendida ou “Sem preferência”. Cada pessoa só
           aparece para os serviços que faz.
         </Text>
+        {/* Computador: a semana de todo mundo numa grade */}
+        {desktop && professionals.some((p) => p.isActive) ? <TeamHoursGrid /> : null}
       </ScrollView>
       <View
         className="absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-5 pt-3"

@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, type ColorValue, Platform, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { Sidebar } from '@/components/desktop/sidebar';
+import { TopBar } from '@/components/desktop/top-bar';
 import { ToastHost } from '@/components/toast';
 import { Button } from '@/components/ui';
 import { UpgradeHost } from '@/components/upgrade-modal';
@@ -16,6 +18,7 @@ import { AuthProvider, useAuth } from '@/data/auth';
 import { BiometricLockProvider } from '@/data/biometric-lock';
 import { effectivePlan, planHas } from '@/hooks/usePlanAccess';
 import { StoreProvider, useStore } from '@/data/store';
+import { useDesktop } from '@/hooks/useDesktop';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { registerForPushAsync, useNotificationNavigation } from '@/services/notifications';
 import { useConfirmReminders } from '@/services/confirm-reminders';
@@ -71,6 +74,12 @@ const STACK_OPTIONS = {
   headerBackTitle: 'Voltar',
   ...(Platform.OS === 'web' ? { headerLeft: WebBackButton } : null),
 };
+
+/** Computador: telas fora das abas (formulários, ajustes) com largura limitada, centralizadas */
+const DESKTOP_STACK_OPTIONS = {
+  ...STACK_OPTIONS,
+  contentStyle: { width: '100%', maxWidth: 960, alignSelf: 'center' },
+} as const;
 
 /** Depois deste tempo carregando, avisa que a conexão está lenta (a carga tem prazo e termina sozinha) */
 const SLOW_LOADING_MS = 8_000;
@@ -190,13 +199,20 @@ function AppStack() {
   // Espera a sessão. Logado sem dados no aparelho (ex: conta recém-criada), espera também os dados:
   // senão a agenda pisca antes de o app saber que falta o primeiro acesso.
   // Com dados no aparelho, loadingData já é false: abre na hora (cache local + skeletons).
+  // Computador: menu lateral e barra de cima em todas as telas de quem está logado
+  const desktopShell = useDesktop() && loggedIn && !needsOnboarding && !isPublic;
   if (!isPublic && loggedIn && loadFailed) return <LoadFailed />;
   if (!isPublic && (loading || (loggedIn && loadingData))) return <Loading />;
 
   return (
     <>
     <PushSetup active={loggedIn && !loadingData && !isPublic} />
-    <Stack screenOptions={STACK_OPTIONS}>
+    {/* A pilha de telas fica sempre no mesmo lugar da árvore: mudar a largura da janela não reinicia a navegação */}
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+    {desktopShell ? <Sidebar /> : null}
+    <View style={{ flex: 1, minWidth: 0 }}>
+    {desktopShell ? <TopBar /> : null}
+    <Stack screenOptions={desktopShell ? DESKTOP_STACK_OPTIONS : STACK_OPTIONS}>
       {/* redirectTo explícito: sem ele, o roteador escolhe a primeira rota liberada pela ordem dos arquivos,
           e na web uma conta nova caía em /termos em vez do primeiro acesso (BUG-011) */}
       <Stack.Protected guard={!loggedIn} redirectTo={home}>
@@ -206,7 +222,7 @@ function AppStack() {
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={loggedIn && !needsOnboarding} redirectTo={home}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: {} }} />
         <Stack.Screen name="agendamento/novo" options={{ presentation: 'modal', title: 'Novo agendamento' }} />
         <Stack.Screen name="agendamento/[id]" options={{ presentation: 'modal', title: 'Agendamento' }} />
         <Stack.Screen name="bloqueio/novo" options={{ presentation: 'modal', title: 'Bloquear horário' }} />
@@ -242,6 +258,8 @@ function AppStack() {
       <Stack.Screen name="+not-found" options={{ headerShown: false, title: 'Página não encontrada' }} />
       <Stack.Screen name="_sitemap" options={{ headerShown: false, title: 'Página não encontrada' }} />
     </Stack>
+    </View>
+    </View>
     {loggedIn && !isPublic ? <UpgradeHost /> : null}
     </>
   );
