@@ -133,6 +133,8 @@ export default function ClientesScreen() {
   // Computador: a ficha abre ao lado da lista
   const desktop = useDesktop();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Largura da lista (computador): com pouco espaço, a busca fica em cima e os filtros embaixo
+  const [listWidth, setListWidth] = useState(0);
   const open = (id: string) =>
     desktop ? setSelectedId(id) : router.push({ pathname: '/clientes/[id]', params: { id } });
   const showFile = desktop && !!selectedId && clients.some((c) => c.id === selectedId);
@@ -163,7 +165,9 @@ export default function ClientesScreen() {
   const withFile = (list: ReactNode) =>
     desktop ? (
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <View style={{ flex: 1, minWidth: 0 }}>{list}</View>
+        <View style={{ flex: 1, minWidth: 0 }} onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}>
+          {list}
+        </View>
         {showFile && selectedId ? (
           <SidePanelFrame onClose={() => setSelectedId(null)}>
             <FichaCliente key={selectedId} id={selectedId} onGone={() => setSelectedId(null)} />
@@ -192,7 +196,7 @@ export default function ClientesScreen() {
     } ${index === length - 1 ? 'rounded-b-card' : ''}`;
 
   const chips = (
-      <View className={desktop ? 'flex-row flex-wrap justify-end' : 'flex-row flex-wrap pb-1'}>
+      <View className={desktop && listWidth >= 1000 ? 'flex-row flex-wrap justify-end' : 'flex-row flex-wrap pb-1'}>
         <FilterChip label="Todas" active={filter === 'todas'} onPress={() => setFilter('todas')} />
         <FilterChip
           label="Para chamar de volta"
@@ -210,8 +214,10 @@ export default function ClientesScreen() {
   );
   // Computador: busca à esquerda e filtros à direita, na mesma linha
   const searchBar = desktop ? (
-    <View className="mx-5 mb-2 flex-row items-start gap-4">
-      <View className="flex-1 flex-row items-center rounded-2xl border border-line bg-surface px-3" style={{ maxWidth: 440 }}>
+    <View className={listWidth >= 1000 ? 'mx-5 mb-2 flex-row items-start gap-4' : 'mx-5 mb-1 gap-3'}>
+      <View
+        className={`${listWidth >= 1000 ? 'flex-1' : ''} flex-row items-center rounded-2xl border border-line bg-surface px-3`}
+        style={{ maxWidth: 440 }}>
         <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           value={query}
@@ -222,7 +228,7 @@ export default function ClientesScreen() {
           className="flex-1 px-2 py-2.5 text-[15px] text-ink"
         />
       </View>
-      <View className="flex-1">{chips}</View>
+      <View className={listWidth >= 1000 ? 'flex-1' : ''}>{chips}</View>
     </View>
   ) : (
     <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />

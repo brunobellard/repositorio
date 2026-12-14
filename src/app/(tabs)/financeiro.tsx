@@ -136,13 +136,19 @@ export default function FinanceiroScreen() {
   const net = sum(filtered, 'receita', 'netAmount') - expense;
   const served = filtered.filter((t) => t.type === 'receita' && t.appointmentId).length;
 
-  /** "Larissa O.": quem pagou (atendimento ou pacote), para reconhecer a linha sem abrir nada */
-  function clientOf(t: (typeof transactions)[number]): string | null {
+  /** Nome completo de quem pagou (atendimento ou pacote) */
+  function clientFullName(t: (typeof transactions)[number]): string | null {
     const clientId =
       (t.appointmentId && appointments.find((a) => a.id === t.appointmentId)?.clientId) ||
       (t.clientPackageId && packages.find((p) => p.id === t.clientPackageId)?.clientId) ||
       null;
-    const c = clientId ? clients.find((x) => x.id === clientId) : null;
+    return (clientId && clients.find((x) => x.id === clientId)?.name) || null;
+  }
+
+  /** "Larissa O.": quem pagou, para reconhecer a linha sem abrir nada */
+  function clientOf(t: (typeof transactions)[number]): string | null {
+    const name = clientFullName(t);
+    const c = name ? { name } : null;
     if (!c) return null;
     const [first, ...rest] = c.name.trim().split(/\s+/);
     return rest.length ? `${first} ${rest[rest.length - 1][0]}.` : first;
@@ -285,6 +291,7 @@ export default function FinanceiroScreen() {
               <TransactionsTable
                 transactions={filtered}
                 clientOf={clientOf}
+                clientFullName={clientFullName}
                 onRemoveExpense={(t) => removeExpense(t.id, t.description || t.category, t.amount)}
                 emptyText={isCurrentMonth ? 'Nenhuma movimentação registrada neste período' : 'Nenhuma movimentação neste mês'}
               />

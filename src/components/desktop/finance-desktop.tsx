@@ -25,7 +25,10 @@ function niceMax(v: number) {
 
 /** Barras por dia: o que entrou (verde) e o que saiu (vermelho). Passar o mouse (ou tocar) mostra o dia. */
 export function FinanceChart({ transactions, from, to }: { transactions: Transaction[]; from: Date; to: Date }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  // Clique fixa o dia (outro clique no mesmo dia solta); sem fixar, vale o que está sob o mouse
+  const [pinned, setPinned] = useState<number | null>(null);
+  const hover = pinned ?? hovered;
   const days: Date[] = [];
   for (let d = startOfDay(from); d < to && days.length < 31; d = addDays(d, 1)) days.push(d);
   if (days.length < 2) return null;
@@ -97,9 +100,9 @@ export function FinanceChart({ transactions, from, to }: { transactions: Transac
               <Pressable
                 key={t.day.toISOString()}
                 accessibilityLabel={`${formatDateShort(t.day.toISOString())}: entrou ${formatBRL(t.income)}, saiu ${formatBRL(t.expense)}`}
-                onHoverIn={() => setHover(i)}
-                onHoverOut={() => setHover((h) => (h === i ? null : h))}
-                onPress={() => setHover((h) => (h === i ? null : i))}
+                onHoverIn={() => setHovered(i)}
+                onHoverOut={() => setHovered((h) => (h === i ? null : h))}
+                onPress={() => setPinned((p) => (p === i ? null : i))}
                 className="flex-1 flex-row items-end justify-center rounded-t-md"
                 style={{ height: '100%', gap: 2, backgroundColor: hover === i ? 'rgba(120, 100, 105, 0.06)' : undefined }}>
                 <View
@@ -212,11 +215,14 @@ function Head({ children, flex, right }: { children: string; flex: number; right
 export function TransactionsTable({
   transactions,
   clientOf,
+  clientFullName,
   onRemoveExpense,
   emptyText,
 }: {
   transactions: Transaction[];
   clientOf: (t: Transaction) => string | null;
+  /** Nome completo de quem pagou: a busca acha também pelo sobrenome */
+  clientFullName?: (t: Transaction) => string | null;
   onRemoveExpense: (t: Transaction) => void;
   emptyText: string;
 }) {
@@ -226,7 +232,7 @@ export function TransactionsTable({
   const list = transactions.filter(
     (t) =>
       (kind === 'todas' || t.type === kind) &&
-      (!q || normalize(`${t.description ?? ''} ${t.category} ${clientOf(t) ?? ''}`).includes(q)),
+      (!q || normalize(`${t.description ?? ''} ${t.category} ${(clientFullName ?? clientOf)(t) ?? ''}`).includes(q)),
   );
   const chip = (k: Kind, label: string) => (
     <Pressable
@@ -254,7 +260,7 @@ export function TransactionsTable({
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Buscar cliente ou descrição"
+            placeholder="Cliente ou descrição"
             placeholderTextColor={colors.muted}
             accessibilityLabel="Buscar cliente ou descrição"
             className="flex-1 px-2 py-1.5 text-[13px] text-ink"

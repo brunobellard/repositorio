@@ -3,7 +3,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import { type ComponentProps } from 'react';
-import { Linking, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { Avatar } from '@/components/ui';
 import { formatDateShort } from '@/lib/dates';
@@ -202,8 +202,10 @@ export function ClientsTable({
 
 /** Ficha ao lado da tabela, com o botão de fechar */
 export function SidePanelFrame({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const { width: windowWidth } = useWindowDimensions();
   return (
-    <View style={{ width: 460, borderLeftWidth: 1, borderLeftColor: colors.line }} className="bg-bg">
+    // Telas até 1280 px: ficha mais estreita, para a lista não ficar espremida
+    <View style={{ width: windowWidth < 1280 ? 380 : 460, borderLeftWidth: 1, borderLeftColor: colors.line }} className="bg-bg">
       <View className="flex-row items-center justify-end border-b border-line bg-surface px-3 py-2">
         <Text className="flex-1 pl-2 text-[13px] font-semibold uppercase tracking-wider text-muted">Ficha da cliente</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Fechar (Esc)" onPress={onClose} hitSlop={8} className="p-1">
