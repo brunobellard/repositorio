@@ -1480,3 +1480,24 @@ Web de produção, conta "Teste 2", 1440 × 900 (e 375 × 812 para a ficha no mo
 As 4 observações (a) a (d) da seção anterior estão corrigidas. Celular (canal preview): não testado nesta rodada; a ficha foi conferida no navegador com largura de celular.
 
 Limpeza: apagados pelo REST os 2 pedidos, as 3 clientes de teste e a QA Ana. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno" e a despesa de R$ 10 em Materiais.
+
+
+## Ajustes do layout de computador (commits 8ff512b e 92eab73) · 14/12/2026
+Web de produção, conta "Teste 2" (Empresarial) e conta "QA Estúdio" (Intermediário, sem profissional). Larguras 1920 × 1080, 1440 × 900, 1024/1023 e 375 × 812. Dados de teste na Teste 2: profissional "QA Prof Layout" e 1 atendimento hoje às 14:00 com ela.
+
+| # | Caso | Resultado |
+|---|---|---|
+| 1 | Largura das telas principais | ✅ Em 1920 px, Hoje, Agenda (dia com colunas da equipe e painel do atendimento aberto), Clientes (tabela e ficha ao lado), Financeiro e Ajustes ficam com 1280 px, centralizados na área ao lado do menu (204 px de fundo creme de cada lado). Em 1440 px ocupam a área toda (1208 px), sem nada passando da tela nem texto cortado. Telas internas (Nova profissional, Equipe) continuam com 960 px. |
+| 2 | Texto secundário | ✅ Em 1024 px ou mais, `--color-muted` = rgb(87, 83, 78) (subtítulo "1 cadastradas" e demais `text-muted`); em 1023 px e em 375 px, rgb(111, 101, 105). Ícones continuam rgb(111, 101, 105). |
+| 3 | Menu lateral, Equipe | ✅ Aparece na Teste 2 (Empresarial); não aparece na QA Estúdio (Intermediário sem profissional). |
+| 4 | Ajustes, linha Equipe | ✅ No computador some na Teste 2 (o menu lateral já tem Equipe). Na QA Estúdio continua, com "Empresarial", e abre o aviso "Em breve no plano Empresarial". Em 375 px continua nas duas contas. |
+| 5 | Clientes no computador | ✅ "+ Nova cliente" ao lado de Exportar abre `/clientes/nova`. Sem botão flutuante em Todas, Para chamar de volta e Aniversariantes. |
+| 6 | Equipe no computador | ✅ "+ Adicionar profissional" no topo, à direita, abre Nova profissional; sem rodapé fixo. Na QA Estúdio, o botão abre o aviso do plano Empresarial. |
+| 7 | Bloquear horário | ✅ Em 375 px o botão Bloquear fica fixo embaixo (12 px da borda), e o formulário rola por trás dele; em 1024 px também fica num rodapé fixo. |
+| 8 | Abaixo de 1024 px | ✅ Clientes com o botão flutuante (56 px, canto inferior direito) e Equipe com o rodapé fixo "Adicionar profissional", como antes. |
+
+Limpeza: apagados pelo REST o atendimento de teste e a QA Prof Layout. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", nenhuma profissional e a despesa de R$ 10 em Materiais. Na QA Estúdio nada foi criado.
+
+Observação (baixa, a conferir): logo depois da limpeza, a linha Equipe dos Ajustes da Teste 2 (em 375 px) ainda mostrava "2 profissionais", embora o banco não tenha nenhuma; pode ser o cache local antes de atualizar. Não deu para repetir porque a sessão mudou de conta.
+
+Celular (canal preview): não testado nesta rodada.
