@@ -2,13 +2,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { ConfirmationsBanner } from '@/components/agenda/confirmations-banner';
 import { LatePaymentsBanner } from '@/components/agenda/late-payments-banner';
 import { OnlineRequestsBanner, pendingOnlineRequests } from '@/components/agenda/online-requests';
 import { Card, EmptyState, Screen, StatusPill } from '@/components/ui';
 import { useStore } from '@/data/store';
+import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { requireFeature } from '@/lib/upgrade';
 import { formatDayTitle, formatTime, startOfDay } from '@/lib/dates';
 import { notify } from '@/lib/confirm';
 import { formatBRL } from '@/lib/format';
@@ -24,13 +26,18 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 function Stat({ label, value, hint, icon }: { label: string; value: string; hint?: string; icon: IconName }) {
   return (
     <Card className="flex-1 p-5">
-      <View className="flex-row items-center justify-between">
-        <Text className="text-xs text-muted">{label}</Text>
-        <View className="h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
+      <Text numberOfLines={1} className="text-xs text-muted">
+        {label}
+      </Text>
+      {/* Ícone ao lado do número: o rótulo fica com a largura toda (não quebra a 1024 px) */}
+      <View className="mt-1 flex-row items-center justify-between">
+        <Text numberOfLines={1} className="flex-1 text-[24px] font-bold text-ink">
+          {value}
+        </Text>
+        <View className="ml-2 h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
           <Ionicons name={icon} size={16} color={colors.primaryDark} />
         </View>
       </View>
-      <Text className="mt-1 text-[24px] font-bold text-ink">{value}</Text>
       {hint ? <Text className="mt-0.5 text-[11px] text-muted">{hint}</Text> : null}
     </Card>
   );
@@ -52,8 +59,11 @@ function QuickAction({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      // Dica do navegador ao passar o mouse
-      {...({ title: label } as object)}
+      // Dica do navegador ao passar o mouse: o react-native-web não repassa "title", então vai direto no elemento
+      ref={(el) => {
+        const node = el as unknown as { setAttribute?: (k: string, v: string) => void } | null;
+        node?.setAttribute?.('title', label);
+      }}
       onPress={onPress}
       className="ml-1 h-8 w-8 items-center justify-center rounded-full border border-line bg-surface hover:bg-primary-soft active:opacity-70">
       <Ionicons name={icon} size={15} color={tint} />
@@ -71,6 +81,20 @@ function Section({ children, right }: { children: string; right?: ReactNode }) {
   );
 }
 
+/** Aviso dentro do card quando o plano não tem a lista de retorno e aniversários */
+function LockedWidget({ text }: { text: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => requireFeature(false, 'retentionCRM')}
+      className="flex-row items-center py-3 active:opacity-70">
+      <Ionicons name="lock-closed-outline" size={15} color={colors.muted} />
+      <Text className="ml-2 flex-1 text-[13px] text-muted">{text}</Text>
+      <Text className="ml-2 text-[12px] font-semibold text-primary-dark">Ver planos</Text>
+    </Pressable>
+  );
+}
+
 function greeting(d: Date) {
   const h = d.getHours();
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -80,6 +104,9 @@ export default function HojeScreen() {
   const { appointments, clients: allClients, clientHistory, professionals, profile, templates, transactions, blocks, businessHours } =
     useStore();
   const clients = useMemo(() => allClients.filter((c) => !c.removed), [allClients]);
+  const access = usePlanAccess();
+  // Até 1280 px (ex.: notebook de 1024): só a hora de início, para sobrar espaço ao nome da cliente
+  const narrow = useWindowDimensions().width < 1280;
   // Relógio: "agora" muda a cada minuto (quem está livre, próximo atendimento)
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -206,8 +233,8 @@ export default function HojeScreen() {
                       onPress={() => openAppointment(a)}
                       className={`flex-row items-center py-3 hover:bg-bg ${i ? 'border-t border-line' : ''}`}>
                       <View className={`flex-1 flex-row items-center ${past && !open ? 'opacity-60' : ''}`}>
-                        <Text style={{ width: 96 }} className="text-[14px] font-semibold text-ink">
-                          {formatTime(a.startsAt)} – {formatTime(a.endsAt)}
+                        <Text style={{ width: narrow ? 52 : 96 }} className="text-[14px] font-semibold text-ink">
+                          {narrow ? formatTime(a.startsAt) : `${formatTime(a.startsAt)} – ${formatTime(a.endsAt)}`}
                         </Text>
                         <View className="flex-1 pr-3">
                           <Text numberOfLines={1} className="text-[14px] font-medium text-ink">
@@ -287,7 +314,9 @@ export default function HojeScreen() {
             <View className="mt-6">
               <Section>Aniversariantes da semana</Section>
               <Card className="py-1">
-                {birthdays.length ? (
+                {!access.hasRetentionCRM ? (
+                  <LockedWidget text="Veja quem faz aniversário e mande os parabéns pelo WhatsApp." />
+                ) : birthdays.length ? (
                   birthdays.slice(0, 5).map((b, i) => (
                     <View key={b.client.id} className={`flex-row items-center py-2.5 ${i ? 'border-t border-line' : ''}`}>
                       <Ionicons
@@ -329,8 +358,9 @@ export default function HojeScreen() {
             <View className="mt-6">
               <Section
                 right={
-                  recall.length ? (
-                    <Pressable accessibilityRole="link" onPress={() => router.navigate('/clientes')} hitSlop={6}>
+                  recall.length && access.hasRetentionCRM ? (
+                    <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: '/clientes', params: { filtro: 'retorno' } })}
+                      hitSlop={6}>
                       <Text className="text-[12px] font-semibold text-primary-dark">Ver todas ({recall.length})</Text>
                     </Pressable>
                   ) : undefined
@@ -338,7 +368,9 @@ export default function HojeScreen() {
                 Clientes para chamar de volta
               </Section>
               <Card className="py-1">
-                {recall.length ? (
+                {!access.hasRetentionCRM ? (
+                  <LockedWidget text="Veja as clientes que sumiram e chame de volta com um toque." />
+                ) : recall.length ? (
                   recall.slice(0, 5).map((r, i) => (
                     <View key={r.client.id} className={`flex-row items-center py-2.5 ${i ? 'border-t border-line' : ''}`}>
                       <Pressable accessibilityRole="link" onPress={() => openClient(r.client)} className="flex-1">

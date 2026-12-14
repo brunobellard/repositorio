@@ -31,9 +31,10 @@ export default function Login() {
   // Teclado aberto: rola até o campo tocado (e-mail e senha ficam no fim do formulário)
   const revealField = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
 
-  // Computador/tablet no navegador (768 px ou mais): formulário num card à esquerda e painel da marca à direita
+  // Navegador com 768 px ou mais: formulário num card; com 1024 px ou mais, o painel da marca aparece à direita
   const { width } = useWindowDimensions();
   const split = Platform.OS === 'web' && width >= 768;
+  const showcase = split && width >= 1024;
 
   const creating = mode === 'criar';
   // Termos de Uso e Privacidade: aceitos uma única vez, no primeiro acesso (onboarding)
@@ -174,6 +175,13 @@ export default function Login() {
           contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
           keyboardShouldPersistTaps="handled">
           <View style={{ width: '100%', maxWidth: 440 }}>
+            {/* Entre 768 e 1024 px o painel da marca não aparece: o logo fica acima do card */}
+            {showcase ? null : (
+              <View className="mb-6 flex-row items-center justify-center">
+                <AppLogo size={40} />
+                <Text className="ml-2.5 text-[20px] font-bold tracking-tight text-ink">Bellaflow</Text>
+              </View>
+            )}
             <View
               className="w-full rounded-2xl border border-line bg-surface p-8"
               style={{ boxShadow: '0 1px 3px rgba(42, 35, 38, 0.06)' }}>
@@ -182,7 +190,7 @@ export default function Login() {
             </View>
           </View>
         </ScrollView>
-        <LoginShowcase />
+        {showcase ? <LoginShowcase /> : null}
         <ForgotPasswordSheet visible={forgot} initialEmail={email} onClose={() => setForgot(false)} />
       </View>
     );

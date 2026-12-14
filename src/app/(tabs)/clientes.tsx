@@ -66,14 +66,22 @@ export default function ClientesScreen() {
     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
   );
   // ?q= (busca da barra de cima no computador) já abre a lista filtrada
-  const { q: qParam } = useLocalSearchParams<{ q?: string }>();
+  // ?filtro=retorno|aniversario (ex.: "Ver todas" da tela Hoje) já abre na aba certa, se o plano tiver
+  const { q: qParam, filtro } = useLocalSearchParams<{ q?: string; filtro?: string }>();
   const [query, setQuery] = useState(qParam ?? '');
   const [lastQ, setLastQ] = useState(qParam);
   if (lastQ !== qParam) {
     setLastQ(qParam);
     setQuery(qParam ?? '');
   }
-  const [filter, setFilter] = useState<Filter>('todas');
+  const filterFromParam = (f?: string): Filter =>
+    (f === 'retorno' || f === 'aniversario') && access.hasRetentionCRM ? f : 'todas';
+  const [filter, setFilter] = useState<Filter>(() => filterFromParam(filtro));
+  const [lastFiltro, setLastFiltro] = useState(filtro);
+  if (lastFiltro !== filtro) {
+    setLastFiltro(filtro);
+    if (filtro) setFilter(filterFromParam(filtro));
+  }
   const [exporting, setExporting] = useState(false);
 
   const exportButton = (
