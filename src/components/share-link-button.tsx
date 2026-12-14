@@ -16,14 +16,24 @@ export function useBookingLink(): string | null {
   return profile.slug && isValidSlug(profile.slug) ? bookingUrl(profile.slug) : null;
 }
 
-/** Abre a folha de compartilhamento; no navegador sem suporte, copia o link. */
+/**
+ * Navegador de celular/tablet (tela de toque): tem a folha de compartilhamento do aparelho.
+ * No computador o navigator.share abre a janela de compartilhar do Windows, que fica carregando
+ * sem oferecer nada útil: lá o link é copiado.
+ */
+function canUseWebShare(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+  if (!(navigator as Navigator & { share?: unknown }).share) return false;
+  return !!window.matchMedia?.('(pointer: coarse)').matches;
+}
+
+/** Abre a folha de compartilhamento; no computador (ou navegador sem suporte), copia o link. */
 export async function shareBookingLink(link: string, businessName?: string, place = 'app') {
   const message = `Agende seu horário comigo${businessName ? ` no ${businessName}` : ''}: ${link}`;
   try {
     if (Platform.OS === 'web') {
-      const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: ShareData) => Promise<void> }) : null;
-      if (nav?.share) {
-        await nav.share({ text: message, url: link });
+      if (canUseWebShare()) {
+        await (navigator as Navigator & { share: (d: ShareData) => Promise<void> }).share({ text: message, url: link });
         track('booking_link_shared', { place });
         return;
       }
