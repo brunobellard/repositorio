@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardView } from '@/components/keyboard-view';
@@ -10,6 +10,7 @@ import { useBiometricLock } from '@/data/biometric-lock';
 import { isValidEmail } from '@/lib/format';
 import { takeNextLoginMode } from '@/lib/login-mode';
 import { AppLogo } from '@/components/app-logo';
+import { LoginShowcase } from '@/components/login-showcase';
 
 export default function Login() {
   const { signIn, signUp } = useAuth();
@@ -30,6 +31,10 @@ export default function Login() {
   // Teclado aberto: rola até o campo tocado (e-mail e senha ficam no fim do formulário)
   const revealField = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
 
+  // Computador/tablet no navegador (768 px ou mais): formulário num card à esquerda e painel da marca à direita
+  const { width } = useWindowDimensions();
+  const split = Platform.OS === 'web' && width >= 768;
+
   const creating = mode === 'criar';
   // Termos de Uso e Privacidade: aceitos uma única vez, no primeiro acesso (onboarding)
   const valid =
@@ -49,13 +54,19 @@ export default function Login() {
     if (biometric.support.available) await biometric.setPreference(useBiometric);
   }
 
-  return (
-    <KeyboardView>
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={{ padding: 24, paddingTop: insets.top + 48, flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled">
-        <View className="mb-8 items-center">
+  const header = (
+    <View className={split ? 'mb-6' : 'mb-8 items-center'}>
+      {split ? (
+        <>
+          <Text className="text-[24px] font-bold tracking-tight text-ink">
+            {creating ? 'Crie sua conta' : 'Bem-vinda de volta'}
+          </Text>
+          <Text className="mt-1 text-[14px] text-muted">
+            {creating ? 'Comece a organizar seu estúdio em poucos minutos' : 'Entre para ver a agenda do seu estúdio'}
+          </Text>
+        </>
+      ) : (
+        <>
           <View className="mb-4">
             <AppLogo size={64} />
           </View>
@@ -63,8 +74,13 @@ export default function Login() {
           <Text className="mt-1 text-center text-[14px] text-muted">
             Agenda, clientes e financeiro do seu estúdio em um só lugar
           </Text>
-        </View>
+        </>
+      )}
+    </View>
+  );
 
+  const form = (
+    <>
         <Segmented
           value={mode}
           onChange={(m) => {
@@ -147,7 +163,39 @@ export default function Login() {
             </Text>
           </Pressable>
         ) : null}
+    </>
+  );
 
+  if (split) {
+    return (
+      <View className="flex-1 flex-row bg-bg">
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
+          keyboardShouldPersistTaps="handled">
+          <View style={{ width: '100%', maxWidth: 440 }}>
+            <View
+              className="w-full rounded-2xl border border-line bg-surface p-8"
+              style={{ boxShadow: '0 1px 3px rgba(42, 35, 38, 0.06)' }}>
+              {header}
+              {form}
+            </View>
+          </View>
+        </ScrollView>
+        <LoginShowcase />
+        <ForgotPasswordSheet visible={forgot} initialEmail={email} onClose={() => setForgot(false)} />
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardView>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ padding: 24, paddingTop: insets.top + 48, flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled">
+        {header}
+        {form}
       </ScrollView>
       <ForgotPasswordSheet visible={forgot} initialEmail={email} onClose={() => setForgot(false)} />
     </KeyboardView>

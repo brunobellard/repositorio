@@ -83,6 +83,33 @@ export function birthdaysThisMonth(clients: Client[], now = new Date()): Birthda
     .sort((a, b) => a.day - b.day);
 }
 
+export interface UpcomingBirthday {
+  client: Client;
+  /** Data do aniversário neste ciclo (hoje ou nos próximos dias) */
+  date: Date;
+  /** 0 = hoje, 1 = amanhã… */
+  inDays: number;
+  /** Idade que completa (se o ano de nascimento for conhecido) */
+  age?: number;
+}
+
+/** Aniversariantes de hoje e dos próximos dias (padrão: 7 dias, contando hoje), mesmo virando o mês ou o ano. */
+export function upcomingBirthdays(clients: Client[], now = new Date(), days = 7): UpcomingBirthday[] {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const out: UpcomingBirthday[] = [];
+  for (const c of clients) {
+    if (!c.birthDate) continue;
+    const [y, m, d] = c.birthDate.split('-').map(Number);
+    if (!m || !d) continue;
+    let date = new Date(today.getFullYear(), m - 1, d);
+    if (date < today) date = new Date(today.getFullYear() + 1, m - 1, d);
+    const inDays = Math.round((date.getTime() - today.getTime()) / 86_400_000);
+    if (inDays >= days) continue;
+    out.push({ client: c, date, inDays, age: y > 1900 ? date.getFullYear() - y : undefined });
+  }
+  return out.sort((a, b) => a.inDays - b.inDays || a.client.name.localeCompare(b.client.name));
+}
+
 /** Modelo salvo pela profissional ou, se ainda não existir, o padrão. */
 export function templateFor(kind: MessageKind, templates: MessageTemplate[]): MessageTemplate {
   return (

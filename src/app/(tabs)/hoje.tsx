@@ -1,7 +1,7 @@
 // Computador: tela "Hoje", o resumo do dia (no celular não aparece: a Agenda já faz esse papel).
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ConfirmationsBanner } from '@/components/agenda/confirmations-banner';
@@ -10,19 +10,64 @@ import { OnlineRequestsBanner, pendingOnlineRequests } from '@/components/agenda
 import { Card, EmptyState, Screen, StatusPill } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { formatDayTitle, formatTime, startOfDay } from '@/lib/dates';
+import { notify } from '@/lib/confirm';
 import { formatBRL } from '@/lib/format';
+import { clientsToRecall, fillClientMessage, templateFor, upcomingBirthdays } from '@/lib/recall';
+import { whatsappProvider } from '@/services/messaging';
 import { hoursForDay, timeOffOn } from '@/lib/hours';
 import { blocksOf, hoursOf, professionalLabel } from '@/lib/team';
 import { colors } from '@/theme/colors';
-import type { Appointment } from '@/types';
+import type { Appointment, Client } from '@/types';
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+function Stat({ label, value, hint, icon }: { label: string; value: string; hint?: string; icon: IconName }) {
   return (
-    <Card className="flex-1">
-      <Text className="text-xs text-muted">{label}</Text>
-      <Text className="mt-1 text-[22px] font-bold text-ink">{value}</Text>
+    <Card className="flex-1 p-5">
+      <View className="flex-row items-center justify-between">
+        <Text className="text-xs text-muted">{label}</Text>
+        <View className="h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
+          <Ionicons name={icon} size={16} color={colors.primaryDark} />
+        </View>
+      </View>
+      <Text className="mt-1 text-[24px] font-bold text-ink">{value}</Text>
       {hint ? <Text className="mt-0.5 text-[11px] text-muted">{hint}</Text> : null}
     </Card>
+  );
+}
+
+/** Botão pequeno de ação rápida (ícone), com dica ao passar o mouse */
+function QuickAction({
+  icon,
+  label,
+  onPress,
+  tint = colors.ink,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  tint?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      // Dica do navegador ao passar o mouse
+      {...({ title: label } as object)}
+      onPress={onPress}
+      className="ml-1 h-8 w-8 items-center justify-center rounded-full border border-line bg-surface hover:bg-primary-soft active:opacity-70">
+      <Ionicons name={icon} size={15} color={tint} />
+    </Pressable>
+  );
+}
+
+/** Título de seção pequeno (em caixa alta) */
+function Section({ children, right }: { children: string; right?: ReactNode }) {
+  return (
+    <View className="mb-2 mt-1 flex-row items-center justify-between">
+      <Text className="text-xs font-semibold uppercase tracking-wider text-muted">{children}</Text>
+      {right}
+    </View>
   );
 }
 
@@ -32,7 +77,9 @@ function greeting(d: Date) {
 }
 
 export default function HojeScreen() {
-  const { appointments, clients, professionals, profile, transactions, blocks, businessHours } = useStore();
+  const { appointments, clients: allClients, clientHistory, professionals, profile, templates, transactions, blocks, businessHours } =
+    useStore();
+  const clients = useMemo(() => allClients.filter((c) => !c.removed), [allClients]);
   // Relógio: "agora" muda a cada minuto (quem está livre, próximo atendimento)
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -55,7 +102,32 @@ export default function HojeScreen() {
     .reduce((s, t) => s + t.amount, 0);
   const pending = pendingOnlineRequests(appointments).length;
   const done = today.filter((a) => a.status === 'concluido').length;
-  const clientName = (a: Appointment) => clients.find((c) => c.id === a.clientId)?.name ?? 'Cliente';
+  const clientOf = (a: Appointment) => clients.find((c) => c.id === a.clientId);
+  const clientName = (a: Appointment) => allClients.find((c) => c.id === a.clientId)?.name ?? 'Cliente';
+
+  // Aniversariantes (hoje e próximos 6 dias) e clientes sumidas há mais tempo que o combinado em Ajustes
+  const dayKey = now.toDateString();
+  const birthdays = useMemo(
+    () => upcomingBirthdays(clients, new Date()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey: recalcula quando o dia vira
+    [clients, dayKey],
+  );
+  const recall = useMemo(
+    () => clientsToRecall(clients, appointments, profile.recallDays, new Date(), clientHistory),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey: recalcula quando o dia vira
+    [clients, appointments, profile.recallDays, clientHistory, dayKey],
+  );
+
+  async function sendWhatsApp(client: Client, text: string) {
+    if (!client.whatsapp) return notify('Cliente sem WhatsApp', 'Cadastre o número na ficha da cliente.');
+    try {
+      await whatsappProvider.send(client.whatsapp, text);
+    } catch {
+      notify('Não foi possível abrir o WhatsApp');
+    }
+  }
+  const openAppointment = (a: Appointment) => router.push({ pathname: '/agendamento/[id]', params: { id: a.id } });
+  const openClient = (c: Client) => router.push({ pathname: '/clientes/[id]', params: { id: c.id } });
 
   // Quem está atendendo e quem está livre agora (com equipe; sem equipe, só a titular)
   const hasTeam = professionals.some((p) => p.isActive);
@@ -91,11 +163,21 @@ export default function HojeScreen() {
           {profile.ownerName ? `, ${profile.ownerName.split(' ')[0]}` : ''}
         </Text>
 
-        <View className="mb-2 flex-row gap-3">
-          <Stat label="Atendimentos hoje" value={String(today.length)} hint={done ? `${done} concluídos` : undefined} />
-          <Stat label="Previsto hoje" value={formatBRL(expected)} />
-          <Stat label="Recebido hoje" value={formatBRL(received)} />
-          <Stat label="Pedidos pelo link" value={String(pending)} hint={pending ? 'aguardando sua resposta' : undefined} />
+        <View className="mb-2 flex-row gap-4">
+          <Stat
+            icon="calendar-outline"
+            label="Atendimentos hoje"
+            value={String(today.length)}
+            hint={done ? `${done} ${done === 1 ? 'concluído' : 'concluídos'}` : undefined}
+          />
+          <Stat icon="trending-up-outline" label="Previsto hoje" value={formatBRL(expected)} />
+          <Stat icon="wallet-outline" label="Recebido hoje" value={formatBRL(received)} />
+          <Stat
+            icon="link-outline"
+            label="Pedidos pelo link"
+            value={String(pending)}
+            hint={pending ? 'aguardando sua resposta' : undefined}
+          />
         </View>
 
         <View className="-mx-4">
@@ -104,34 +186,61 @@ export default function HojeScreen() {
           <LatePaymentsBanner />
         </View>
 
-        <View className="mt-4 flex-row items-start gap-5">
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Atendimentos de hoje</Text>
+        <View className="mt-4 flex-row items-start gap-6">
+          {/* Coluna principal (2/3): atendimentos de hoje com ações rápidas */}
+          <View style={{ flex: 2, minWidth: 0 }}>
+            <Section>Atendimentos de hoje</Section>
             {today.length ? (
               <Card className="py-1">
                 {today.map((a, i) => {
                   const past = new Date(a.endsAt).getTime() <= nowMs;
+                  const started = new Date(a.startsAt).getTime() <= nowMs;
+                  const open = a.status === 'pendente' || a.status === 'confirmado';
                   const pro = professionals.find((p) => p.id === a.professionalId);
+                  const c = clientOf(a);
                   return (
                     <Pressable
                       key={a.id}
                       accessibilityRole="button"
-                      onPress={() => router.push({ pathname: '/agendamento/[id]', params: { id: a.id } })}
-                      className={`flex-row items-center py-3 hover:bg-bg ${i ? 'border-t border-line' : ''} ${past ? 'opacity-60' : ''}`}>
-                      <Text style={{ width: 96 }} className="text-[14px] font-semibold text-ink">
-                        {formatTime(a.startsAt)} – {formatTime(a.endsAt)}
-                      </Text>
-                      <View className="flex-1 pr-3">
-                        <Text numberOfLines={1} className="text-[14px] font-medium text-ink">
-                          {clientName(a)}
+                      accessibilityLabel={`${formatTime(a.startsAt)}, ${clientName(a)}`}
+                      onPress={() => openAppointment(a)}
+                      className={`flex-row items-center py-3 hover:bg-bg ${i ? 'border-t border-line' : ''}`}>
+                      <View className={`flex-1 flex-row items-center ${past && !open ? 'opacity-60' : ''}`}>
+                        <Text style={{ width: 96 }} className="text-[14px] font-semibold text-ink">
+                          {formatTime(a.startsAt)} – {formatTime(a.endsAt)}
                         </Text>
-                        <Text numberOfLines={1} className="text-[12px] text-muted">
-                          {a.services.map((s) => s.name).join(' + ')}
-                          {hasTeam ? ` · com ${pro ? pro.name : professionalLabel(undefined, professionals, profile.ownerName)}` : ''}
-                        </Text>
+                        <View className="flex-1 pr-3">
+                          <Text numberOfLines={1} className="text-[14px] font-medium text-ink">
+                            {clientName(a)}
+                          </Text>
+                          <Text numberOfLines={1} className="text-[12px] text-muted">
+                            {a.services.map((s) => s.name).join(' + ')}
+                            {hasTeam ? ` · com ${pro ? pro.name : professionalLabel(undefined, professionals, profile.ownerName)}` : ''}
+                          </Text>
+                        </View>
+                        <Text className="mr-3 text-[13px] text-ink">{formatBRL(a.totalPrice)}</Text>
+                        <StatusPill status={a.status} />
                       </View>
-                      <Text className="mr-3 text-[13px] text-ink">{formatBRL(a.totalPrice)}</Text>
-                      <StatusPill status={a.status} />
+                      {/* Ações rápidas: sempre visíveis no computador */}
+                      <View className="ml-3 flex-row items-center">
+                        {c?.whatsapp ? (
+                          <QuickAction
+                            icon="logo-whatsapp"
+                            label="WhatsApp"
+                            tint={colors.whatsapp}
+                            onPress={() => sendWhatsApp(c, `Olá, ${c.name.split(' ')[0]}!`)}
+                          />
+                        ) : null}
+                        {open && started ? (
+                          <QuickAction
+                            icon="checkmark-done-outline"
+                            label="Concluir e receber"
+                            tint={colors.primaryDark}
+                            onPress={() => openAppointment(a)}
+                          />
+                        ) : null}
+                        <QuickAction icon="chevron-forward" label="Detalhes" onPress={() => openAppointment(a)} />
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -148,10 +257,9 @@ export default function HojeScreen() {
             )}
           </View>
 
-          <View style={{ width: 340 }}>
-            <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-              {hasTeam ? 'Equipe agora' : 'Agora'}
-            </Text>
+          {/* Coluna lateral (1/3): agora, aniversariantes e clientes para chamar de volta */}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Section>{hasTeam ? 'Equipe agora' : 'Agora'}</Section>
             <Card className="py-1">
               {status.map((p, i) => (
                 <View key={p.id ?? 'titular'} className={`flex-row items-center py-3 ${i ? 'border-t border-line' : ''}`}>
@@ -175,6 +283,97 @@ export default function HojeScreen() {
               <Ionicons name="calendar-outline" size={16} color={colors.ink} />
               <Text className="ml-2 text-[14px] font-semibold text-ink">Abrir a agenda do dia</Text>
             </Pressable>
+
+            <View className="mt-6">
+              <Section>Aniversariantes da semana</Section>
+              <Card className="py-1">
+                {birthdays.length ? (
+                  birthdays.slice(0, 5).map((b, i) => (
+                    <View key={b.client.id} className={`flex-row items-center py-2.5 ${i ? 'border-t border-line' : ''}`}>
+                      <Ionicons
+                        name={b.inDays === 0 ? 'gift' : 'gift-outline'}
+                        size={16}
+                        color={b.inDays === 0 ? colors.primaryDark : colors.muted}
+                      />
+                      <Pressable accessibilityRole="link" onPress={() => openClient(b.client)} className="ml-3 flex-1">
+                        <Text numberOfLines={1} className="text-[14px] font-medium text-ink">
+                          {b.client.name}
+                        </Text>
+                        <Text className={`text-[12px] ${b.inDays === 0 ? 'font-semibold text-primary-dark' : 'text-muted'}`}>
+                          {b.inDays === 0
+                            ? 'Hoje'
+                            : b.inDays === 1
+                              ? 'Amanhã'
+                              : `${String(b.date.getDate()).padStart(2, '0')}/${String(b.date.getMonth() + 1).padStart(2, '0')}`}
+                          {b.age ? ` · ${b.age} anos` : ''}
+                        </Text>
+                      </Pressable>
+                      {b.client.whatsapp ? (
+                        <QuickAction
+                          icon="logo-whatsapp"
+                          label="Mandar parabéns"
+                          tint={colors.whatsapp}
+                          onPress={() =>
+                            sendWhatsApp(b.client, fillClientMessage(templateFor('aniversario', templates).body, b.client, profile))
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  ))
+                ) : (
+                  <Text className="py-3 text-[13px] text-muted">Nenhum aniversário nos próximos 7 dias.</Text>
+                )}
+              </Card>
+            </View>
+
+            <View className="mt-6">
+              <Section
+                right={
+                  recall.length ? (
+                    <Pressable accessibilityRole="link" onPress={() => router.navigate('/clientes')} hitSlop={6}>
+                      <Text className="text-[12px] font-semibold text-primary-dark">Ver todas ({recall.length})</Text>
+                    </Pressable>
+                  ) : undefined
+                }>
+                Clientes para chamar de volta
+              </Section>
+              <Card className="py-1">
+                {recall.length ? (
+                  recall.slice(0, 5).map((r, i) => (
+                    <View key={r.client.id} className={`flex-row items-center py-2.5 ${i ? 'border-t border-line' : ''}`}>
+                      <Pressable accessibilityRole="link" onPress={() => openClient(r.client)} className="flex-1">
+                        <Text numberOfLines={1} className="text-[14px] font-medium text-ink">
+                          {r.client.name}
+                        </Text>
+                        <Text numberOfLines={1} className="text-[12px] text-muted">
+                          Há {r.days} dias{r.lastService ? ` · ${r.lastService}` : ''}
+                        </Text>
+                      </Pressable>
+                      {r.client.whatsapp ? (
+                        <QuickAction
+                          icon="logo-whatsapp"
+                          label="Chamar no WhatsApp"
+                          tint={colors.whatsapp}
+                          onPress={() =>
+                            sendWhatsApp(
+                              r.client,
+                              fillClientMessage(templateFor('reativacao', templates).body, r.client, profile, {
+                                dias: r.days,
+                                ultimo_servico: r.lastService,
+                              }),
+                            )
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  ))
+                ) : (
+                  <Text className="py-3 text-[13px] text-muted">
+                    Nenhuma cliente sumida há mais de {profile.recallDays} dias.
+                  </Text>
+                )}
+              </Card>
+            </View>
           </View>
         </View>
       </ScrollView>
