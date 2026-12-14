@@ -80,7 +80,8 @@ export default function AjustesScreen() {
   const bookingLink = useBookingLink();
   // Cor escolhida (sem o ajuste de contraste), para achar o nome da paleta (BUG-018)
   const { chosenColor } = useTheme();
-  const { profile, services, clients, businessHours, loadExampleData, removeExampleData, updateProfile, serviceAreas, pendingSync } = useStore();
+  const { profile, services, clients, businessHours, loadExampleData, removeExampleData, updateProfile, serviceAreas, pendingSync, professionals } = useStore();
+  const activeTeam = professionals.filter((p) => p.isActive).length;
   const openDays = businessHours.filter((h) => h.isOpen).length;
   const { session, signOut } = useAuth();
   const biometric = useBiometricLock();
@@ -220,6 +221,21 @@ export default function AjustesScreen() {
             label="Serviços e preços"
             detail={`${services.filter((s) => s.active).length} ativos`}
             href="/ajustes/servicos"
+          />
+          <Row
+            icon="people-outline"
+            label="Equipe"
+            detail={
+              activeTeam
+                ? `${activeTeam + 1} profissionais`
+                : access.has('multiProfessional')
+                  ? 'Cadastrar'
+                  : 'Empresarial'
+            }
+            onPress={() =>
+              (professionals.length > 0 || requireFeature(access.has('multiProfessional'), 'multiProfessional')) &&
+              router.push('/ajustes/equipe')
+            }
           />
           <Row
             icon="time-outline"

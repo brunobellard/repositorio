@@ -19,6 +19,7 @@ import {
   generateOccurrences,
   hasOpenSiblings,
   type RecurrenceRule,
+  sameProfessional,
   type SeriesScope,
   seriesTargets,
   slotConflict,
@@ -43,6 +44,7 @@ import {
 } from '@/lib/dates';
 import { formatBRL, formatPhone, isValidPhone, maskBRL, maskPhone, normalize } from '@/lib/format';
 import { hoursForDay, isWithinOpenHours, overlapsBreak, timeOffOn, WEEKDAYS_LONG } from '@/lib/hours';
+import { activeProfessionals, doesServices, professionalLabel } from '@/lib/team';
 import { colors, paymentLabels } from '@/theme/colors';
 import type { LocationType, PaymentMethod } from '@/types';
 
@@ -65,7 +67,7 @@ export default function NovoAgendamento() {
 }
 
 function AppointmentForm() {
-  const params = useLocalSearchParams<{ date?: string; clientId?: string; fora?: string; editId?: string }>();
+  const params = useLocalSearchParams<{ date?: string; clientId?: string; fora?: string; editId?: string; pro?: string }>();
   const insets = useSafeAreaInsets();
   const {
     clients,
@@ -83,6 +85,7 @@ function AppointmentForm() {
     online,
     serviceAreas,
     updateClientAddress,
+    professionals,
   } = useStore();
   const access = usePlanAccess();
 
@@ -121,6 +124,14 @@ function AppointmentForm() {
   const [day, setDay] = useState(startOfDay(initial));
   const [time, setTime] = useState<number | null>(initialHasTime ? minutesOfDay(initial) : null);
   const [notes, setNotes] = useState(editing?.notes ?? '');
+  // Equipe (plano Empresarial): de quem é o atendimento. Vazio = a titular (a dona).
+  // Da Agenda filtrada numa profissional (?pro=<id>), já vem escolhida.
+  const [professionalId, setProfessionalId] = useState<string | undefined>(
+    editing ? editing.professionalId : professionals.some((p) => p.isActive && p.id === params.pro) ? params.pro : undefined,
+  );
+  // Quem pode atender: as ativas e, na edição, a que já estava no agendamento (mesmo desativada)
+  const team = professionals.filter((p) => p.isActive || p.id === editing?.professionalId);
+  const showTeam = activeProfessionals(professionals).length > 0 || !!editing?.professionalId;
   const [saving, setSaving] = useState(false);
   const [rule, setRule] = useState<RecurrenceRule>(NO_REPEAT);
   const [conflicts, setConflicts] = useState<{ date: Date; reason: string }[] | null>(null);
@@ -246,7 +257,8 @@ function AppointmentForm() {
     const toDayMin = (ms: number) => (ms - dayStartMs) / 60_000;
     const busy = [
       ...appointments
-        .filter((a) => a.status !== 'cancelado' && a.id !== editing?.id)
+        // Só a agenda de quem vai atender conta como ocupada
+        .filter((a) => a.status !== 'cancelado' && a.id !== editing?.id && sameProfessional(a, professionalId))
         // Atendimento em domicílio ocupa também o deslocamento depois dele (o gravado quando foi marcado)
         .map((a) => [toDayMin(new Date(a.startsAt).getTime()), toDayMin(busyEndMs(a, buffer))])
         // Inclui o começo do dia seguinte: um atendimento que atravessa a meia-noite não pode encostar nele
@@ -382,6 +394,7 @@ function AppointmentForm() {
       : false;
   const packageChanged = !!editing && (chosenPackage?.id ?? null) !== (editing.clientPackageId ?? null);
   const priceChanged = !!editing && Math.abs(adjustment - editing.priceAdjustment) > 0.004;
+  const professionalChanged = !!editing && (professionalId ?? null) !== (editing.professionalId ?? null);
   // O que o pacote escolhido já pagou (uma sessão de cada serviço dele) e o que falta receber
   const packagePaid = chosenPackage
     ? selectedServices.filter((s) => chosenPackage.serviceIds.includes(s.id)).reduce((t, s) => t + s.price, 0)
@@ -438,6 +451,7 @@ function AppointmentForm() {
         notes: notes.trim() || undefined,
         occurrences: dates.map((d) => d.toISOString()),
         clientPackageId: chosenPackage?.id,
+        professionalId,
         recurrenceRule: dates.length > 1 && firstStart ? toRRule(firstStart, rule) : null,
         ...(adjustment ? { priceAdjustment: adjustment } : {}),
         // Atendimento já feito: conclui junto (a receita entra no dia do atendimento)
@@ -499,6 +513,7 @@ function AppointmentForm() {
         ignoreHours: override,
         travelBufferMin: buffer,
         home: needsTravel,
+        professionalId,
       };
       // Sessões que já passaram não são conferidas (só as que ainda vão acontecer)
       const found = appointments
@@ -526,7 +541,7 @@ function AppointmentForm() {
       }
     }
     const notesChanged = notes.trim() !== (editing.notes ?? '');
-    const changed = !!shiftMs || servicesChanged || notesChanged || priceChanged;
+    const changed = !!shiftMs || servicesChanged || notesChanged || priceChanged || professionalChanged;
     // Nada mudou: só fecha
     if (!changed && !packageChanged && !nextDates.length) {
       closeModal();
@@ -548,6 +563,7 @@ function AppointmentForm() {
               serviceIds: servicesChanged ? serviceIds : undefined,
               notes: notesChanged ? notes.trim() : undefined,
               totalPrice: priceChanged ? total : undefined,
+              professionalId: professionalChanged ? (professionalId ?? null) : undefined,
             },
             scope,
           );
@@ -598,7 +614,7 @@ function AppointmentForm() {
     }
     if (editing) {
       const changedTimeOrServices =
-        firstStart.getTime() !== editStart!.getTime() || serviceIds.join() !== editServiceIds.join();
+        firstStart.getTime() !== editStart!.getTime() || serviceIds.join() !== editServiceIds.join() || professionalChanged;
       // Em série, pergunta se vale só para esta sessão ou para as próximas também
       const proceed = () => {
         if (canRepeatEdit && occurrences.length > 1) return repeatEdited();
@@ -624,6 +640,7 @@ function AppointmentForm() {
           ignoreHours: override,
           travelBufferMin: buffer,
           home: needsTravel,
+          professionalId,
         };
         const found = occurrences
           .slice(1)
@@ -656,7 +673,7 @@ function AppointmentForm() {
     )
       return;
     // Confere todas as datas futuras da série antes de criar
-    const ctx = { appointments, blocks, businessHours, ignoreHours: override, travelBufferMin: buffer, home };
+    const ctx = { appointments, blocks, businessHours, ignoreHours: override, travelBufferMin: buffer, home, professionalId };
     const found = occurrences
       .slice(1)
       .map((date) => ({ date, reason: slotConflict(date, duration, ctx) }))
@@ -814,6 +831,32 @@ function AppointmentForm() {
             </View>
           </View>
         ))}
+
+        {/* Equipe: quem atende (plano Empresarial) */}
+        {showTeam ? (
+          <>
+            <SectionLabel>Profissional</SectionLabel>
+            <View className="flex-row flex-wrap">
+              {[undefined, ...team.map((p) => p.id)].map((id) => {
+                const p = team.find((x) => x.id === id);
+                const can = doesServices(p, serviceIds);
+                return (
+                  <Chip
+                    key={id ?? 'titular'}
+                    label={professionalLabel(id, professionals, profile.ownerName)}
+                    sublabel={!can ? 'Não faz este serviço' : p && !p.isActive ? 'Desativada' : undefined}
+                    selected={(professionalId ?? null) === (id ?? null)}
+                    onPress={() => {
+                      setProfessionalId(id);
+                      // A agenda muda: o horário escolhido pode não estar livre para ela
+                      if (!editing) setTime(null);
+                    }}
+                  />
+                );
+              })}
+            </View>
+          </>
+        ) : null}
 
         {/* 3. Data */}
         {/* "Outra data" fora da faixa: ao fechar o calendário, o navegador devolvia o foco ao botão

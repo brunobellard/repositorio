@@ -23,6 +23,8 @@ interface Props {
   onPressSlot: (day: Date, minutes: number) => void;
   /** Toque no cabeçalho de um dia: abre esse dia na visão Dia */
   onPressDay: (day: Date) => void;
+  /** Equipe: cor de quem atende (sem equipe, não mostra) */
+  professionalOf?: (a: Appointment) => { name: string; color: string } | undefined;
 }
 
 const hh = (m: number) => String(Math.floor(m / 60)).padStart(2, '0');
@@ -39,6 +41,7 @@ export function WeekGrid({
   onPressBlock,
   onPressSlot,
   onPressDay,
+  professionalOf,
 }: Props) {
   const days = weekDays(selected);
   const today = startOfDay(new Date());
@@ -208,12 +211,13 @@ export function WeekGrid({
                   const h = Math.max(y(Math.min(endMin, mins(a.endsAt))) - top, 18);
                   const st = statusInfo[a.status];
                   const client = clientsById.get(a.clientId);
+                  const pro = professionalOf?.(a);
                   const lines = Math.max(1, Math.floor((h - 4) / 13));
                   return (
                     <Pressable
                       key={a.id}
                       accessibilityRole="button"
-                      accessibilityLabel={`${client?.name ?? 'Cliente'}, ${formatTime(a.startsAt)}, ${a.services.map((s) => s.name).join(' + ')}, ${st.label}`}
+                      accessibilityLabel={`${client?.name ?? 'Cliente'}, ${formatTime(a.startsAt)}, ${a.services.map((s) => s.name).join(' + ')}, ${st.label}${pro ? `, com ${pro.name}` : ''}`}
                       onPress={() => onPressAppointment(a)}
                       style={{
                         position: 'absolute',
@@ -227,9 +231,12 @@ export function WeekGrid({
                       <View
                         style={{ flex: 1, backgroundColor: st.bg, borderLeftColor: st.color }}
                         className="overflow-hidden rounded-md border-l-[3px] px-[3px] py-0.5">
-                        <Text numberOfLines={1} ellipsizeMode="clip" style={{ color: colors.ink }} className="text-[10px] font-semibold leading-[13px]">
-                          {firstName(client?.name)}
-                        </Text>
+                        <View className="flex-row items-center">
+                          {pro ? <View className="mr-0.5 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pro.color }} /> : null}
+                          <Text numberOfLines={1} ellipsizeMode="clip" style={{ color: colors.ink, flexShrink: 1 }} className="text-[10px] font-semibold leading-[13px]">
+                            {firstName(client?.name)}
+                          </Text>
+                        </View>
                         {lines > 1 ? (
                           <Text numberOfLines={1} ellipsizeMode="clip" className="text-[10px] leading-[13px] text-muted">
                             {formatTime(a.startsAt)}

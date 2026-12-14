@@ -28,6 +28,7 @@ import { amountDue, availableCredits, packageCovered } from '@/lib/packages';
 import { clientBalance, clientOpenItems, dateToDue } from '@/lib/balance';
 import { formatDateShort, formatDayTitle, formatDuration, formatTime, isSameDay, startOfDay } from '@/lib/dates';
 import { formatBRL, formatPhone, maskBRL } from '@/lib/format';
+import { professionalLabel } from '@/lib/team';
 import { buildVars, composeEmailHtml, emailProvider, fillTemplate, sendWhatsApp } from '@/services/messaging';
 import { colors, paymentLabels, statusInfo } from '@/theme/colors';
 import type { AppointmentStatus, PaymentMethod } from '@/types';
@@ -52,6 +53,7 @@ export default function AgendamentoDetalhe() {
     closeOpenSeries,
     packages,
     balanceEntries,
+    professionals,
   } = useStore();
   const access = usePlanAccess();
   const [askPayment, setAskPayment] = useState(false);
@@ -442,6 +444,21 @@ export default function AgendamentoDetalhe() {
             <Text className="mr-1 text-[13px] font-semibold text-primary-dark">Editar</Text>
             <Ionicons name="chevron-forward" size={14} color={colors.primaryDark} />
           </Pressable>
+        ) : null}
+        {/* Equipe: quem atende (só aparece quando o estúdio tem profissionais) */}
+        {professionals.length || appt.professionalId ? (
+          <View className="mt-3 flex-row items-center rounded-xl bg-bg p-3">
+            <View
+              className="h-3 w-3 rounded-full"
+              style={{
+                backgroundColor: professionals.find((p) => p.id === appt.professionalId)?.color ?? colors.primary,
+              }}
+            />
+            <Text className="ml-2 text-[13px] text-muted">Profissional</Text>
+            <Text className="ml-auto text-[14px] font-semibold text-ink">
+              {professionalLabel(appt.professionalId, professionals, profile.ownerName)}
+            </Text>
+          </View>
         ) : null}
         {appt.locationType === 'home_service' ? (
           <Pressable accessibilityRole="button"

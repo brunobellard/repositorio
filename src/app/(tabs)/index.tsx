@@ -22,11 +22,14 @@ import { addDays, atMinutes, formatDayTitle, isSameDay, startOfDay, startOfWeek 
 import { describeHours, hoursForDay, isWithinOpenHours, overlapsBreak, timeOffOn, weekRange, WEEKDAYS_LONG } from '@/lib/hours';
 import { formatBRL } from '@/lib/format';
 import { amountDue } from '@/lib/packages';
+import { type AgendaFilter, matchesFilter, professionalLabel } from '@/lib/team';
 import { colors } from '@/theme/colors';
 import type { ScheduleBlock } from '@/types';
 
 /** A última visão escolhida (Dia, Semana ou Mês) fica salva no aparelho */
 const MODE_KEY = 'agenda-beleza:calendar-mode';
+/** Equipe: de quem a Agenda está mostrando os horários (também fica salvo no aparelho) */
+const TEAM_KEY = 'agenda-beleza:team-filter';
 
 function overlapsDay(b: ScheduleBlock, day: Date) {
   const s = startOfDay(day).getTime();
@@ -35,7 +38,55 @@ function overlapsDay(b: ScheduleBlock, day: Date) {
 }
 
 export default function AgendaScreen() {
-  const { appointments, blocks, clients, profile, businessHours, packages, removeBlock, loading, refresh } = useStore();
+  const {
+    appointments: allAppointments,
+    blocks,
+    clients,
+    profile,
+    businessHours,
+    packages,
+    removeBlock,
+    loading,
+    refresh,
+    professionals,
+  } = useStore();
+  // Equipe (plano Empresarial): filtro por profissional. Sem equipe, a Agenda fica como sempre foi.
+  const [teamFilterState, setTeamFilterState] = useState<AgendaFilter>('all');
+  useEffect(() => {
+    AsyncStorage.getItem(TEAM_KEY)
+      .then((v) => {
+        if (v !== null) setTeamFilterState(v);
+      })
+      .catch(() => {});
+  }, []);
+  const setTeamFilter = (f: AgendaFilter) => {
+    setTeamFilterState(f);
+    AsyncStorage.setItem(TEAM_KEY, f).catch(() => {});
+  };
+  const hasTeam = professionals.some((p) => p.isActive);
+  // Filtro numa profissional que saiu da equipe (ou equipe vazia): volta para "Todas"
+  const teamFilter: AgendaFilter =
+    hasTeam && (teamFilterState === 'all' || teamFilterState === '' || professionals.some((p) => p.id === teamFilterState))
+      ? teamFilterState
+      : 'all';
+  const appointments = useMemo(
+    () => (teamFilter === 'all' ? allAppointments : allAppointments.filter((a) => matchesFilter(a, teamFilter))),
+    [allAppointments, teamFilter],
+  );
+  const proById = useMemo(() => new Map(professionals.map((p) => [p.id, p])), [professionals]);
+  // Nos cartões, a cor e o nome de quem atende (só com "Todas": filtrado, todos são da mesma pessoa)
+  const professionalOf =
+    hasTeam && teamFilter === 'all'
+      ? (a: { professionalId?: string }) => {
+          const p = a.professionalId ? proById.get(a.professionalId) : undefined;
+          return {
+            name: professionalLabel(a.professionalId, professionals, profile.ownerName),
+            color: p?.color ?? colors.primary,
+          };
+        }
+      : undefined;
+  // Novo agendamento com a Agenda filtrada numa profissional: já vem escolhida
+  const proParam = hasTeam && teamFilter !== 'all' && teamFilter !== '' ? { pro: teamFilter } : {};
   const { refreshing, onRefresh } = usePullToRefresh(refresh);
   // ?date=YYYY-MM-DD (ex: ao tocar na notificação de agendamento online) abre a Agenda nesse dia
   const { date: dateParam } = useLocalSearchParams<{ date?: string }>();
@@ -133,7 +184,7 @@ export default function AgendaScreen() {
     const go = (outside: boolean) =>
       router.push({
         pathname: '/agendamento/novo',
-        params: { date: atMinutes(day, min).toISOString(), ...(outside ? { fora: '1' } : {}) },
+        params: { date: atMinutes(day, min).toISOString(), ...(outside ? { fora: '1' } : {}), ...proParam },
       });
     const why = dayOff
       ? `Este dia está marcado como "${dayOff.reason ?? 'Folga'}".`
@@ -197,6 +248,35 @@ export default function AgendaScreen() {
           blockedDays={blockedDays}
         />
 
+        {hasTeam ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12 }}>
+            {[
+              { id: 'all', label: 'Todas', color: undefined as string | undefined },
+              { id: '', label: professionalLabel(undefined, professionals, profile.ownerName), color: colors.primary },
+              ...professionals.filter((p) => p.isActive).map((p) => ({ id: p.id, label: p.name, color: p.color })),
+            ].map((o) => {
+              const on = teamFilter === o.id;
+              return (
+                <Pressable
+                  key={o.id || 'titular'}
+                  accessibilityRole="button"
+                  accessibilityLabel={o.id === 'all' ? 'Agenda de todas as profissionais' : `Agenda de ${o.label}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setTeamFilter(o.id)}
+                  className={`mr-2 flex-row items-center rounded-full border px-3 py-1.5 ${
+                    on ? 'border-primary bg-primary-soft' : 'border-line bg-surface'
+                  }`}>
+                  {o.color ? <View className="mr-1.5 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: o.color }} /> : null}
+                  <Text className={`text-[13px] font-medium ${on ? 'text-primary-dark' : 'text-ink'}`}>{o.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
         {mode === 'grade' ? (
           <>
             <View className="mx-5 mt-4">
@@ -218,6 +298,7 @@ export default function AgendaScreen() {
                 setSelected(startOfDay(day));
                 setMode('semana');
               }}
+              professionalOf={professionalOf}
             />
           </>
         ) : (
@@ -272,7 +353,7 @@ export default function AgendaScreen() {
               text={isSameDay(selected, new Date()) ? 'Nenhum horário marcado para hoje' : 'Nenhum horário marcado neste dia'}
               subtitle="Toque num horário livre abaixo ou crie um agendamento."
               actionLabel="+ Novo agendamento"
-              onAction={() => router.push({ pathname: '/agendamento/novo', params: { date: selected.toISOString() } })}
+              onAction={() => router.push({ pathname: '/agendamento/novo', params: { date: selected.toISOString(), ...proParam } })}
             />
             {/* Dia vazio: bom momento para divulgar o link (UX-09) */}
             <View className="mx-4 mt-2">
@@ -293,6 +374,7 @@ export default function AgendaScreen() {
           onPressBlock={onPressBlock}
           onPressSlot={onPressSlot}
           travelBufferMinutes={profile.travelBufferMinutes}
+          professionalOf={professionalOf}
         />
         </>
         )}
@@ -302,7 +384,7 @@ export default function AgendaScreen() {
       <Fab
         label="Novo agendamento"
         onPress={() =>
-          router.push({ pathname: '/agendamento/novo', params: { date: selected.toISOString() } })
+          router.push({ pathname: '/agendamento/novo', params: { date: selected.toISOString(), ...proParam } })
         }
       />
     </Screen>

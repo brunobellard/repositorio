@@ -35,6 +35,8 @@ interface Props {
   onPressSlot: (minutes: number) => void;
   /** Minutos de deslocamento reservados depois de atendimentos em domicílio */
   travelBufferMinutes?: number;
+  /** Equipe: nome e cor de quem atende (sem equipe, não mostra) */
+  professionalOf?: (a: Appointment) => { name: string; color: string } | undefined;
 }
 
 /** Distribui itens sobrepostos lado a lado. */
@@ -74,6 +76,7 @@ export function DayTimeline({
   onPressBlock,
   onPressSlot,
   travelBufferMinutes = 0,
+  professionalOf,
 }: Props) {
   // Minutos dentro deste dia (0 a 24h): o que começa na véspera ou termina depois da meia-noite
   // fica cortado na borda do dia, em vez de virar uma altura negativa
@@ -211,6 +214,7 @@ export function DayTimeline({
         const st = statusInfo[a.status];
         const compact = h < 60;
         const cancelled = a.status === 'cancelado';
+        const pro = professionalOf?.(a);
         return (
           <View
             key={a.id}
@@ -225,7 +229,7 @@ export function DayTimeline({
             <View style={{ flexDirection: 'row', height: '100%' }} pointerEvents="box-none">
               <View style={{ flex: col }} pointerEvents="none" />
               <Pressable accessibilityRole="button"
-                accessibilityLabel={`${client?.name ?? 'Cliente'}, ${formatTime(a.startsAt)}, ${a.services.map((s) => s.name).join(' + ')}, ${st.label}`}
+                accessibilityLabel={`${client?.name ?? 'Cliente'}, ${formatTime(a.startsAt)}, ${a.services.map((s) => s.name).join(' + ')}, ${st.label}${pro ? `, com ${pro.name}` : ''}`}
                 onPress={() => onPressAppointment(a)}
                 style={{ flex: 1, backgroundColor: cancelled ? '#FBFAFA' : colors.surface, opacity: cancelled ? 0.7 : 1 }}
                 className="mx-0.5 flex-row overflow-hidden rounded-xl border border-line active:opacity-70">
@@ -234,6 +238,9 @@ export function DayTimeline({
                   <View className="flex-row items-center justify-between">
                     {compact ? (
                       <Ionicons name={STATUS_ICON[a.status]} size={14} color={st.color} style={{ marginRight: 4 }} />
+                    ) : null}
+                    {pro && compact ? (
+                      <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: pro.color }} />
                     ) : null}
                     <Text
                       numberOfLines={1}
@@ -258,6 +265,14 @@ export function DayTimeline({
                       {formatTime(a.startsAt)} · {a.services.map((s) => s.name).join(' + ')}
                     </Text>
                   </View>
+                  {pro && !compact ? (
+                    <View className="mt-0.5 flex-row items-center">
+                      <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: pro.color }} />
+                      <Text numberOfLines={1} className="flex-1 text-xs font-medium text-ink">
+                        {pro.name}
+                      </Text>
+                    </View>
+                  ) : null}
                   {!compact ? (
                     <View className="mt-1.5">
                       <StatusPill status={a.status} />

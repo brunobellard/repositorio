@@ -208,7 +208,13 @@ export interface AvailabilityContext {
   travelBufferMin?: number;
   /** O novo atendimento é a domicílio (reserva o deslocamento depois dele também) */
   home?: boolean;
+  /** Profissional do novo atendimento (vazio = a titular): só a agenda dela conta como ocupada */
+  professionalId?: string;
 }
+
+/** Mesma agenda: os dois atendimentos são da mesma profissional (vazio = a titular). */
+export const sameProfessional = (a: { professionalId?: string }, professionalId?: string) =>
+  (a.professionalId ?? null) === (professionalId ?? null);
 
 /**
  * Até quando um atendimento já marcado ocupa a agenda (em ms): o "ocupado até" gravado pelo banco,
@@ -243,6 +249,7 @@ export function slotConflict(start: Date, durationMin: number, ctx: Availability
   const clash = ctx.appointments.find(
     (a) =>
       a.status !== 'cancelado' &&
+      sameProfessional(a, ctx.professionalId) &&
       !ctx.ignoreIds?.includes(a.id) &&
       new Date(a.startsAt).getTime() < endWithTravel &&
       busyEndMs(a, ctx.travelBufferMin ?? 0) > start.getTime(),
@@ -350,6 +357,7 @@ export function seriesToExtend(
             ...ctx,
             appointments,
             home: last.locationType === 'home_service',
+            professionalId: last.professionalId,
           }),
       )
       .slice(0, MAX_OCCURRENCES);

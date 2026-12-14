@@ -51,6 +51,7 @@ import type {
   ClientHistory,
   MessageTemplate,
   PaymentMethod,
+  Professional,
   Profile,
   LocationType,
   ScheduleBlock,
@@ -170,6 +171,7 @@ const toAppointment = (r: any): Appointment => ({
   priceAdjustment: Number(r.price_adjustment ?? 0),
   busyUntil: r.busy_until ? new Date(r.busy_until).toISOString() : undefined,
   confirmToken: r.confirm_token ?? undefined,
+  professionalId: r.professional_id ?? undefined,
   services: [...(r.appointment_services ?? [])]
     .sort((a: any, b: any) => a.position - b.position)
     .map((s: any) => ({ serviceId: s.service_id, name: s.name, price: Number(s.price), durationMin: s.duration_min })),
@@ -221,6 +223,15 @@ const toPackage = (r: any): ClientPackage => ({
   createdAt: r.created_at,
   paidAt: r.paid_at ?? r.created_at,
 });
+const toProfessional = (r: any): Professional => ({
+  id: r.id,
+  name: r.name,
+  color: r.color ?? '#8B7AA8',
+  serviceIds: r.service_ids?.length ? r.service_ids : undefined,
+  isActive: r.is_active ?? true,
+  position: r.position ?? 0,
+});
+const byPosition = (a: Professional, b: Professional) => a.position - b.position || a.name.localeCompare(b.name);
 const toTemplate = (r: any): MessageTemplate => ({
   channel: r.channel,
   kind: r.kind,
@@ -252,6 +263,8 @@ export interface NewAppointment {
   travelFee?: number;
   /** Valor combinado diferente do preço dos serviços: diferença somada ao total */
   priceAdjustment?: number;
+  /** Profissional da equipe que atende (vazio = a titular) */
+  professionalId?: string;
   /**
    * Atendimento já feito (lançado num horário que passou): conclui logo depois de criar.
    * method = forma de pagamento (null quando o pacote cobre tudo); amount = valor recebido.
@@ -282,6 +295,8 @@ export interface AppointmentChanges {
   notes?: string;
   /** Novo valor combinado (undefined = manter) */
   totalPrice?: number;
+  /** Nova profissional (null = a titular; undefined = manter) */
+  professionalId?: string | null;
 }
 
 interface Store {
@@ -364,6 +379,11 @@ interface Store {
     amount?: number,
     balance?: { creditUsed?: number; leftover?: 'credito' | 'divida'; dueDate?: string },
   ) => Promise<boolean>;
+
+  // Equipe (plano Empresarial)
+  /** Profissionais da equipe, ativas e desativadas, na ordem escolhida */
+  professionals: Professional[];
+  saveProfessional: (p: Omit<Professional, 'id' | 'position'> & { id?: string }) => Promise<boolean>;
 
   // Saldo da cliente (crédito e dívida)
   balanceEntries: BalanceEntry[];
@@ -638,6 +658,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
   const [packages, setPackages] = useState<ClientPackage[]>([]);
   const [serviceAreas, setServiceAreas] = useState<ServiceArea[]>([]);
   const [balanceEntries, setBalanceEntries] = useState<BalanceEntry[]>([]);
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [clientHistory, setClientHistory] = useState<Record<string, ClientHistory>>({});
   const [businessHours, setBusinessHours] = useState<BusinessHours[]>(defaultBusinessHours);
   const [hoursAvailable, setHoursAvailable] = useState(true);
@@ -742,6 +763,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
     setServiceAreas(snap.serviceAreas ?? []);
     setClientHistory(snap.clientHistory ?? {});
     setBalanceEntries(snap.balanceEntries ?? []);
+    setProfessionals(snap.professionals ?? []);
   }, []);
 
   /**
@@ -778,6 +800,8 @@ const StoreProviderInner = memo(function StoreProviderInner({
       supabase.rpc('client_history_summary'),
       // Saldo das clientes (todos os movimentos; sem a tabela, migração pendente: vazio)
       fetchAll(() => supabase.from('client_balance_entries').select('*').order('occurred_at', { ascending: false }).order('id')),
+      // Equipe (sem a tabela, migração pendente: vazio)
+      supabase.from('professionals').select('*').order('position').order('name'),
     ]);
     const errorOf = (r: Awaited<ReturnType<typeof fetchEverything>>) =>
       [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[8]].find((x) => x.error)?.error;
@@ -789,7 +813,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
       const { error: refreshError } = await supabase.auth.refreshSession();
       if (!refreshError) results = await fetchEverything();
     }
-    const [p, s, c, a, b, t, m, h, pk, ar, ch, be] = results;
+    const [p, s, c, a, b, t, m, h, pk, ar, ch, be, pr] = results;
     // Saiu ou trocou de conta enquanto carregava: descarta (não mistura dados de contas diferentes)
     if (activeUser.current !== userId) return false;
     const firstError = errorOf(results);
@@ -820,6 +844,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
       serviceAreas: (ar.data ?? []).map(toArea),
       clientHistory: ch.error ? undefined : toClientHistory(ch.data ?? []),
       balanceEntries: be.error ? [] : (be.data ?? []).map(toBalanceEntry),
+      professionals: pr.error ? [] : (pr.data ?? []).map(toProfessional).sort(byPosition),
     };
     applySnapshot(snap);
     setHistoryFrom(since);
@@ -844,11 +869,12 @@ const StoreProviderInner = memo(function StoreProviderInner({
           serviceAreas,
           clientHistory,
           balanceEntries,
+          professionals,
         }),
       400,
     );
     return () => clearTimeout(t);
-  }, [userId, loadedFor, profile, services, clients, appointments, blocks, transactions, templates, businessHours, packages, serviceAreas, clientHistory, balanceEntries]);
+  }, [userId, loadedFor, profile, services, clients, appointments, blocks, transactions, templates, businessHours, packages, serviceAreas, clientHistory, balanceEntries, professionals]);
 
   /**
    * Envia a fila de alterações feitas offline, na ordem em que foram feitas.
@@ -1375,6 +1401,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
       serviceAddress,
       travelFee = 0,
       priceAdjustment = 0,
+      professionalId,
       completeWith,
     }) {
       const starts = occurrences?.length ? occurrences : [startsAt];
@@ -1411,6 +1438,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
           serviceAddress: home ? serviceAddress : undefined,
           travelFee: fee,
           priceAdjustment: adj,
+          professionalId,
         };
         setAppointments((list) => [...list, optimistic]);
         enqueue({
@@ -1426,6 +1454,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
             notes: notes ?? null,
             source: 'manual',
             client_package_id: clientPackageId ?? null,
+            ...(professionalId ? { professional_id: professionalId } : {}),
             ...(home ? { location_type: 'home_service', service_address: serviceAddress ?? null, travel_fee: fee } : {}),
           },
           services: chosen.map((s, i) => ({
@@ -1452,6 +1481,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
         ...(clientPackageId ? { p_client_package_id: clientPackageId } : {}),
         ...(home ? { p_location_type: 'home_service', p_service_address: serviceAddress ?? null, p_travel_fee: fee } : {}),
         ...(adj ? { p_price_adjustment: adj } : {}),
+        ...(professionalId ? { p_professional_id: professionalId } : {}),
       };
       let ids: string[];
       if (starts.length === 1) {
@@ -1501,7 +1531,16 @@ const StoreProviderInner = memo(function StoreProviderInner({
       return ids.length;
     },
 
-    async updateAppointments(editedId, ids, { shiftMs, serviceIds, notes, totalPrice }, scope) {
+    async updateAppointments(editedId, ids, { shiftMs, serviceIds, notes, totalPrice, professionalId }, scope) {
+      // Outra profissional: antes de mover, para o banco conferir o horário já na agenda dela
+      if (professionalId !== undefined) {
+        const { error: e } = await supabase
+          .from('appointments')
+          .update({ professional_id: professionalId })
+          .in('id', ids)
+          .not('status', 'in', '(concluido,cancelado)');
+        if (e) return fail(e);
+      }
       // Horário ou serviços mudaram (só as observações não contam: não tiram a sessão do padrão da série)
       if (shiftMs || serviceIds) {
         const { error } = await supabase.rpc('update_appointments', {
@@ -1702,6 +1741,25 @@ const StoreProviderInner = memo(function StoreProviderInner({
     },
 
     balanceEntries,
+
+    professionals,
+
+    async saveProfessional({ id, ...p }) {
+      const row = {
+        name: p.name.trim(),
+        color: p.color,
+        service_ids: p.serviceIds?.length ? p.serviceIds : null,
+        is_active: p.isActive,
+        ...(id ? {} : { position: professionals.reduce((m, x) => Math.max(m, x.position + 1), 0) }),
+      };
+      const { data, error } = id
+        ? await supabase.from('professionals').update(row).eq('id', id).select().single()
+        : await supabase.from('professionals').insert(row).select().single();
+      if (error) return fail(error);
+      const saved = toProfessional(data);
+      setProfessionals((list) => [...list.filter((x) => x.id !== saved.id), saved].sort(byPosition));
+      return true;
+    },
 
     async registerClientPayment(clientId, { amount, paymentMethod, paidAt, note }) {
       if (!(await isOnline())) {

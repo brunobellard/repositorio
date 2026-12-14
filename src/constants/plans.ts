@@ -109,7 +109,7 @@ export const PLANS: Record<PlanTier, Plan> = {
     limits: { clients: null, appointmentsPerMonth: null, activeServices: null },
     benefits: [
       'Tudo do Intermediário',
-      'Várias agendas / profissionais (em breve)',
+      'Equipe: cadastre as profissionais e veja a agenda de cada uma',
       'Suporte prioritário',
     ],
   },
@@ -196,8 +196,8 @@ export const FEATURES: Record<PlanFeature, { minPlan: PlanTier; title: string; d
   },
   multiProfessional: {
     minPlan: 'enterprise',
-    title: 'Várias agendas',
-    description: 'Agendas separadas para cada profissional do estúdio.',
+    title: 'Equipe',
+    description: 'Cadastre as profissionais do estúdio e marque cada atendimento na agenda de quem atende.',
   },
   prioritySupport: {
     minPlan: 'enterprise',
@@ -233,4 +233,5 @@ export const LIMIT_TO_FEATURE: Record<string, PlanFeature> = {
   homeService: 'homeService',
   themes: 'themes',
   customTheme: 'customTheme',
+  multiProfessional: 'multiProfessional',
 };

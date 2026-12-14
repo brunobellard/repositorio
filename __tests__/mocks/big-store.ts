@@ -43,6 +43,7 @@ export const bigStore = {
   clients,
   appointments,
   blocks: [],
+  professionals: [],
   services: [],
   packages: [],
   templates: [],

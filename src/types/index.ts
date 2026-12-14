@@ -76,6 +76,18 @@ export interface BusinessHours {
   breakEnd?: string; // 'HH:mm'
 }
 
+/** Profissional da equipe (plano Empresarial). A dona é a titular e não tem registro aqui. */
+export interface Professional {
+  id: string;
+  name: string;
+  /** Cor que marca os atendimentos dela na agenda (HEX) */
+  color: string;
+  /** Serviços que ela faz; vazio = todos */
+  serviceIds?: string[];
+  isActive: boolean;
+  position: number;
+}
+
 export interface Service {
   id: string;
   name: string;
@@ -161,6 +173,8 @@ export interface Appointment {
   busyUntil?: string;
   /** Código secreto do link em que a cliente confirma ou cancela (/confirmar/<código>) */
   confirmToken?: string;
+  /** Profissional da equipe que atende; vazio = a titular (a dona) */
+  professionalId?: string;
 }
 
 export interface ScheduleBlock {

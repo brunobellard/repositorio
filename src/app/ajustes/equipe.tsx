@@ -1,0 +1,110 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ListSkeleton } from '@/components/skeleton';
+import { Avatar, Button, Toggle } from '@/components/ui';
+import { useStore } from '@/data/store';
+import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { confirmAction } from '@/lib/confirm';
+import { requireFeature } from '@/lib/upgrade';
+import { colors } from '@/theme/colors';
+import type { Professional } from '@/types';
+
+export default function EquipeScreen() {
+  const { professionals, services, appointments, profile, saveProfessional, loading } = useStore();
+  const access = usePlanAccess();
+  const insets = useSafeAreaInsets();
+  const canTeam = access.has('multiProfessional');
+
+  if (loading) return <ListSkeleton rows={4} />;
+
+  const upcoming = (p: Professional) =>
+    appointments.filter(
+      (a) => a.professionalId === p.id && a.status !== 'cancelado' && a.status !== 'concluido' && new Date(a.startsAt) > new Date(),
+    ).length;
+
+  function servicesText(p: Professional) {
+    if (!p.serviceIds?.length) return 'Todos os serviços';
+    const names = services.filter((s) => p.serviceIds!.includes(s.id) && !s.removed).map((s) => s.name);
+    return names.length ? names.join(', ') : 'Nenhum serviço';
+  }
+
+  function toggle(p: Professional, on: boolean) {
+    if (on) {
+      // Reativar conta como cadastrar: só no Empresarial
+      if (!requireFeature(canTeam, 'multiProfessional')) return;
+      saveProfessional({ ...p, isActive: true });
+      return;
+    }
+    const n = upcoming(p);
+    confirmAction(
+      `Desativar ${p.name}?`,
+      n
+        ? `${p.name} tem ${n} ${n === 1 ? 'atendimento marcado' : 'atendimentos marcados'}. Eles continuam na agenda dela, mas ela deixa de aparecer para novos agendamentos.`
+        : 'Ela deixa de aparecer para novos agendamentos. O histórico continua guardado e dá para reativar quando quiser.',
+      () => saveProfessional({ ...p, isActive: false }),
+      'Desativar',
+    );
+  }
+
+  return (
+    <View className="flex-1 bg-bg">
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }}>
+        <Text className="mb-4 text-[13px] leading-5 text-muted">
+          Cadastre quem atende no estúdio. Ao agendar, você escolhe a profissional, e a Agenda mostra os horários de
+          cada uma. Duas profissionais podem atender no mesmo horário.
+        </Text>
+
+        <View className="overflow-hidden rounded-card border border-line bg-surface">
+          <View className="flex-row items-center px-4 py-3">
+            <Avatar name={profile.ownerName || 'Você'} size={36} />
+            <View className="ml-3 flex-1">
+              <Text className="text-[15px] font-medium text-ink">{profile.ownerName || 'Você'}</Text>
+              <Text className="text-xs text-muted">Titular · dona da conta</Text>
+            </View>
+            <View className="h-3 w-3 rounded-full" style={{ backgroundColor: colors.primary }} />
+          </View>
+
+          {professionals.map((p) => (
+            <View key={p.id} className="flex-row items-center border-t border-line pr-4">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Editar ${p.name}`}
+                onPress={() => router.push({ pathname: '/ajustes/profissional', params: { id: p.id } })}
+                className="flex-1 flex-row items-center py-3 pl-4 active:opacity-60">
+                <View
+                  className="h-9 w-9 items-center justify-center rounded-full"
+                  style={{ backgroundColor: p.color, opacity: p.isActive ? 1 : 0.4 }}>
+                  <Text className="text-[13px] font-semibold text-white">{p.name.trim().slice(0, 1).toUpperCase()}</Text>
+                </View>
+                <View className={`ml-3 flex-1 ${p.isActive ? '' : 'opacity-40'}`}>
+                  <Text className="text-[15px] font-medium text-ink">{p.name}</Text>
+                  <Text numberOfLines={1} className="text-xs text-muted">
+                    {p.isActive ? servicesText(p) : 'Desativada'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.muted} style={{ marginHorizontal: 8 }} />
+              </Pressable>
+              <Toggle label={`${p.name} ativa`} value={p.isActive} onChange={(on) => toggle(p, on)} />
+            </View>
+          ))}
+        </View>
+
+        {!professionals.length ? (
+          <Text className="mt-4 text-center text-[13px] text-muted">Nenhuma profissional cadastrada ainda.</Text>
+        ) : null}
+      </ScrollView>
+      <View
+        className="absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-5 pt-3"
+        style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
+        <Button
+          title="Adicionar profissional"
+          icon="add"
+          onPress={() => requireFeature(canTeam, 'multiProfessional') && router.push('/ajustes/profissional')}
+        />
+      </View>
+    </View>
+  );
+}

@@ -20,6 +20,7 @@ import type {
   ClientPackage,
   MessageTemplate,
   PaymentMethod,
+  Professional,
   Profile,
   ScheduleBlock,
   Service,
@@ -88,6 +89,8 @@ export interface Snapshot {
   clientHistory?: Record<string, ClientHistory>;
   /** Opcional: caches antigos não têm */
   balanceEntries?: BalanceEntry[];
+  /** Opcional: caches antigos não têm */
+  professionals?: Professional[];
 }
 
 const cacheKey = (uid: string) => `agenda-beleza:cache:v1:${uid}`;
@@ -148,6 +151,8 @@ export type OutboxOp =
         notes: string | null;
         source: 'manual';
         client_package_id: string | null;
+        /** Profissional da equipe (vazio = a titular) */
+        professional_id?: string | null;
       };
       services: { service_id: string; name: string; price: number; duration_min: number; position: number }[];
     }
