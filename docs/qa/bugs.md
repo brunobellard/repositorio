@@ -792,7 +792,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Obtido:** nada muda: a lista continua inteira e sem selo. Outro termo ("bru") funciona. Recarregar a página com o endereço do passo 2 traz a busca de volta, que a pessoa já tinha limpado.
 **Causa provável:** o selo só faz `setQuery('')` (`src/app/(tabs)/clientes.tsx`, linha 236), e o termo só é recarregado quando o parâmetro `q` muda (linha 76). Como o `q` continua o mesmo, buscar o mesmo termo não dispara nada.
 **Correção sugerida:** o selo também limpar o parâmetro (`router.setParams({ q: undefined })`), ou a barra de cima mandar um valor novo a cada Enter.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 9540efc, 14/12/2026).
 
 ---
 
@@ -806,7 +806,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Obtido:** a coluna da lista tem 372 px, mas a linha de filtros fica com 491 px, numa linha só. "Aniversariantes de dezembro" vai de x 525 a x 696, e a ficha começa em x 644: o filtro aparece cortado em "Aniversariantes de d…". O selo de busca, quando aparece, empurra os filtros ainda mais para a direita. A 1440 px (lista de 708 px) cabe.
 **Causa provável:** a linha de filtros tem `flex-wrap`, mas a largura dela não está limitada à da coluna (o pai também cresce para 491 px), então não quebra.
 **Correção sugerida:** limitar a linha de filtros à largura da lista (`width: '100%'` ou `alignSelf: 'stretch'` com `minWidth: 0` no pai) para o `flex-wrap` funcionar.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 9540efc, 14/12/2026).
 
 ---
 
@@ -1862,3 +1862,14 @@ Web de produção (entry-dfeeec24), conta "Teste 2", a 1440×900 e a 1024×768; 
 Observação (baixa, já existia antes deste commit): no celular, a tela /hoje (escondida da barra de abas, só abre pelo endereço) mostra as duas colunas espremidas lado a lado, com textos quebrando letra por letra.
 
 Limpeza: apagados pelo REST os 8 atendimentos e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional, nenhum bloqueio e o tema Verde Sálvia.
+
+## Reteste do BUG-039 e do BUG-040 (commit 9540efc) · 14/12/2026
+Web de produção (entry-c2acd71f), conta "Teste 2". Dado de teste: a cliente "QA Carla Selo".
+
+| Item | Resultado |
+|---|---|
+| BUG-039 | ✅ Buscar "carla" e apertar Enter leva a `/clientes?q=carla` com o selo. Clicar no selo deixa o endereço `/clientes`, e a lista volta inteira. Buscar "carla" de novo filtra e o selo volta (testado duas vezes). Recarregar depois de limpar abre a lista inteira, sem selo e com a busca vazia. Fechado. |
+| BUG-040 | ✅ A 1024 com a ficha (lista até x 624, ficha a partir de x 644): sem busca, "Aniversariantes de dezembro" desce para a 2ª linha (x 267 a 438). Com o selo "carla", o selo, Todas e "Para chamar de volta" ficam na 1ª linha (até x 575) e "Aniversariantes" na 2ª (até x 551). Nada fica embaixo da ficha. A 1440 e a 1024 sem a ficha, os 3 filtros ficam numa linha. Fechado. |
+| Regressão | ✅ `?filtro=retorno` abre "Para chamar de volta" marcado. C abre Nova cliente. A 1023 e a 375 px, Clientes tem o campo de busca próprio, os filtros quebrando linha e o botão redondo; C não abre nada. |
+
+Limpeza: apagada a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
