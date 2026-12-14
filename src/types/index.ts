@@ -51,6 +51,8 @@ export interface Profile {
   travelBufferMinutes: number;
   /** Cor principal do tema (HEX), usada no app e no link público */
   themeColor: string;
+  /** Equipe: a titular recebe agendamentos pelo link (padrão: sim) */
+  ownerBookable: boolean;
 }
 
 export type ServiceMode = 'fixed' | 'home_service' | 'hybrid';
@@ -86,6 +88,8 @@ export interface Professional {
   serviceIds?: string[];
   isActive: boolean;
   position: number;
+  /** Expediente próprio (7 dias); vazio = segue o horário do estúdio */
+  hours?: BusinessHours[];
 }
 
 export interface Service {
@@ -183,6 +187,10 @@ export interface ScheduleBlock {
   endsAt: string;
   allDay: boolean;
   reason?: string;
+  /** Equipe: vale só para esta profissional */
+  professionalId?: string;
+  /** Equipe: vale só para a titular (a dona). Sem isso e sem profissional = todo o estúdio */
+  ownerOnly?: boolean;
 }
 
 export interface Transaction {

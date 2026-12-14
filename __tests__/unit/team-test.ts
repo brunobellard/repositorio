@@ -2,8 +2,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { seriesToExtend, slotConflict } from '@/lib/recurrence';
-import { doesServices, matchesFilter, professionalLabel } from '@/lib/team';
-import type { Professional } from '@/types';
+import { blockAppliesTo, blocksOf, doesServices, hoursOf, matchesFilter, professionalLabel } from '@/lib/team';
+import type { Professional, ScheduleBlock } from '@/types';
 
 import { appt, local, weekHours } from '../fixtures';
 
@@ -69,5 +69,45 @@ describe('nomes, serviços e filtro', () => {
     expect(matchesFilter(daAna, '')).toBe(false);
     expect(matchesFilter(daAna, 'ana')).toBe(true);
     expect(matchesFilter(dona, 'ana')).toBe(false);
+  });
+});
+
+describe('horário e folgas por profissional (fase 2)', () => {
+  const fechadoSegunda = weekHours.map((h) => (h.dayOfWeek === 1 ? { ...h, isOpen: false } : h));
+  const carla: Professional = { id: 'carla', name: 'Carla', color: '#D08C3A', isActive: true, position: 2, hours: fechadoSegunda };
+  const folga = (p: Partial<ScheduleBlock>): ScheduleBlock => ({
+    id: 'b',
+    startsAt: local(2030, 3, 4).toISOString(),
+    endsAt: local(2030, 3, 5).toISOString(),
+    allDay: true,
+    reason: 'Folga',
+    ...p,
+  });
+
+  it('CT-EQP-08 profissional sem horário próprio segue o do estúdio; com horário próprio, o dela', () => {
+    expect(hoursOf(undefined, [carla], weekHours)).toBe(weekHours);
+    expect(hoursOf('ana', [ana, carla], weekHours)).toBe(weekHours);
+    expect(hoursOf('carla', [ana, carla], weekHours)).toBe(fechadoSegunda);
+  });
+
+  it('CT-EQP-09 folga do estúdio vale para todas; só da titular não vale para a equipe; da profissional só para ela', () => {
+    expect(blockAppliesTo(folga({}), undefined) && blockAppliesTo(folga({}), 'ana')).toBe(true);
+    expect(blockAppliesTo(folga({ ownerOnly: true }), undefined)).toBe(true);
+    expect(blockAppliesTo(folga({ ownerOnly: true }), 'ana')).toBe(false);
+    expect(blockAppliesTo(folga({ professionalId: 'ana' }), 'ana')).toBe(true);
+    expect(blockAppliesTo(folga({ professionalId: 'ana' }), undefined)).toBe(false);
+    expect(blockAppliesTo(folga({ professionalId: 'ana' }), 'bia')).toBe(false);
+  });
+
+  it('CT-EQP-10 conflito usa o horário e as folgas de quem atende', () => {
+    const blocks = [folga({ professionalId: 'ana' })];
+    const segunda9 = local(2030, 3, 4, 9);
+    // Carla não trabalha segunda; a titular sim
+    expect(slotConflict(segunda9, 60, { appointments: [], blocks: [], businessHours: hoursOf('carla', [carla], weekHours) })).toBe(
+      'Estúdio fechado',
+    );
+    // Folga da Ana não fecha a agenda da titular
+    expect(slotConflict(segunda9, 60, { appointments: [], blocks: blocksOf(blocks, undefined), businessHours: weekHours })).toBeNull();
+    expect(slotConflict(segunda9, 60, { appointments: [], blocks: blocksOf(blocks, 'ana'), businessHours: weekHours })).toBe('Folga');
   });
 });

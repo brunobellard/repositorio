@@ -114,7 +114,14 @@ export function DayTimeline({
     cursor = Math.max(cursor, e);
   }
   if (cursor < endMin) unavailable.push({ from: cursor, to: endMin, label: 'Fechado' });
-  const laidOut = layoutColumns(appointments);
+  // Colunas contam o deslocamento: a faixa dele fica na coluna do atendimento, sem passar por baixo de outro
+  const laidOut = layoutColumns(
+    appointments.map((a) => ({
+      a,
+      startsAt: new Date(a.startsAt).toISOString(),
+      endsAt: new Date(new Date(a.endsAt).getTime() + travelOf(a) * 60_000).toISOString(),
+    })),
+  ).map(({ item, col, cols }) => ({ item: item.a, col, cols }));
 
   return (
     <View style={{ height: height + 16 }} className="mx-4 mt-2">
@@ -174,9 +181,9 @@ export function DayTimeline({
       })}
 
       {/* Deslocamento depois dos atendimentos em domicílio */}
-      {appointments
-        .filter((a) => travelOf(a) > 0 && mins(a.endsAt) < 24 * 60)
-        .map((a) => {
+      {laidOut
+        .filter(({ item: a }) => travelOf(a) > 0 && mins(a.endsAt) < 24 * 60)
+        .map(({ item: a, col, cols }) => {
           const travel = Math.round(travelOf(a));
           const from = mins(a.endsAt);
           const top = y(from);
@@ -185,12 +192,19 @@ export function DayTimeline({
             <View
               key={`travel-${a.id}`}
               pointerEvents="none"
-              style={{ position: 'absolute', top: top + 1, height: h - 2, left: LABEL_WIDTH, right: 0 }}
-              className="mx-0.5 flex-row items-center rounded-xl border border-dashed border-[#D9D1CF] bg-[#F3EFED] px-3">
-              <Ionicons name="car-outline" size={14} color={colors.muted} />
-              {h >= 18 ? (
-                <Text className="ml-1.5 text-[12px] font-medium text-muted">Deslocamento · {travel} min</Text>
-              ) : null}
+              style={{ position: 'absolute', top: top + 1, height: h - 2, left: LABEL_WIDTH, right: 0, flexDirection: 'row' }}>
+              <View style={{ flex: col }} />
+              <View
+                style={{ flex: 1 }}
+                className="mx-0.5 flex-row items-center overflow-hidden rounded-xl border border-dashed border-[#D9D1CF] bg-[#F3EFED] px-3">
+                <Ionicons name="car-outline" size={14} color={colors.muted} />
+                {h >= 18 ? (
+                  <Text numberOfLines={1} className="ml-1.5 flex-1 text-[12px] font-medium text-muted">
+                    {cols > 1 ? `${travel} min` : `Deslocamento · ${travel} min`}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={{ flex: cols - col - 1 }} />
             </View>
           );
         })}
@@ -240,7 +254,12 @@ export function DayTimeline({
                       <Ionicons name={STATUS_ICON[a.status]} size={14} color={st.color} style={{ marginRight: 4 }} />
                     ) : null}
                     {pro && compact ? (
-                      <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: pro.color }} />
+                      // Cartão curto: a inicial de quem atende na cor dela (o nome não cabe)
+                      <View
+                        className="mr-1 items-center justify-center rounded-full"
+                        style={{ backgroundColor: pro.color, width: 16, height: 16, flexShrink: 0 }}>
+                        <Text className="text-[10px] font-bold text-white">{pro.name.trim().charAt(0).toUpperCase()}</Text>
+                      </View>
                     ) : null}
                     <Text
                       numberOfLines={1}

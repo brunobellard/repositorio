@@ -34,6 +34,7 @@ export const mockProfile: Profile = {
   serviceMode: 'fixed',
   travelBufferMinutes: 0,
   themeColor: '#C08497',
+  ownerBookable: true,
 };
 
 export const mockServices: Service[] = [

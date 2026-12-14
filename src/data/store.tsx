@@ -38,6 +38,7 @@ import {
   type Snapshot,
 } from '@/services/offlineSync';
 import { closedRRule, generateOccurrences, isOpenEnded, seriesToExtend, type SeriesScope } from '@/lib/recurrence';
+import { blocksOf, hoursOf } from '@/lib/team';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { TelemetryService } from '@/services/telemetry';
 import { DEFAULT_THEME_COLOR } from '@/theme/palette';
@@ -101,6 +102,7 @@ const toProfile = (r: any): Profile => ({
   serviceMode: r.service_mode ?? 'fixed',
   travelBufferMinutes: r.travel_buffer_minutes ?? 0,
   themeColor: r.theme_color ?? DEFAULT_THEME_COLOR,
+  ownerBookable: r.owner_bookable ?? true,
 });
 const toArea = (r: any): ServiceArea => ({
   id: r.id,
@@ -127,6 +129,15 @@ const toHours = (r: any): BusinessHours => ({
   closeTime: hm(r.close_time)!,
   breakStart: hm(r.break_start),
   breakEnd: hm(r.break_end),
+});
+/** Expediente (app) -> linha do banco (mesmo formato em business_hours e professionals.hours) */
+const hoursRow = (h: BusinessHours) => ({
+  day_of_week: h.dayOfWeek,
+  is_open: h.isOpen,
+  open_time: h.openTime,
+  close_time: h.closeTime,
+  break_start: h.breakStart ?? null,
+  break_end: h.breakEnd ?? null,
 });
 const toClient = (r: any): Client => ({
   id: r.id,
@@ -182,6 +193,8 @@ const toBlock = (r: any): ScheduleBlock => ({
   endsAt: new Date(r.ends_at).toISOString(),
   allDay: r.all_day,
   reason: r.reason ?? undefined,
+  professionalId: r.professional_id ?? undefined,
+  ownerOnly: !!r.owner_only,
 });
 const toTransaction = (r: any): Transaction => ({
   id: r.id,
@@ -230,6 +243,7 @@ const toProfessional = (r: any): Professional => ({
   serviceIds: r.service_ids?.length ? r.service_ids : undefined,
   isActive: r.is_active ?? true,
   position: r.position ?? 0,
+  hours: Array.isArray(r.hours) && r.hours.length ? r.hours.map(toHours) : undefined,
 });
 const byPosition = (a: Professional, b: Professional) => a.position - b.position || a.name.localeCompare(b.name);
 const toTemplate = (r: any): MessageTemplate => ({
@@ -487,6 +501,7 @@ const PROFILE_COLUMNS: Partial<Record<keyof Profile, string>> = {
   serviceMode: 'service_mode',
   travelBufferMinutes: 'travel_buffer_minutes',
   themeColor: 'theme_color',
+  ownerBookable: 'owner_bookable',
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -527,6 +542,7 @@ const emptyProfile: Profile = {
   serviceMode: 'fixed',
   travelBufferMinutes: 0,
   themeColor: DEFAULT_THEME_COLOR,
+  ownerBookable: true,
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -978,11 +994,12 @@ const StoreProviderInner = memo(function StoreProviderInner({
   useEffect(() => {
     if (!userId || syncedFor !== userId || extendedFor.current === userId) return;
     extendedFor.current = userId;
-    const pending = seriesToExtend(appointments, {
-      blocks,
-      businessHours,
+    // Cada série segue o expediente e as folgas de quem atende
+    const pending = seriesToExtend(appointments, (pid) => ({
+      blocks: blocksOf(blocks, pid),
+      businessHours: hoursOf(pid, professionals, businessHours),
       travelBufferMin: profile.travelBufferMinutes,
-    });
+    }));
     if (!pending.length) return;
     (async () => {
       const created: Appointment[] = [];
@@ -1004,7 +1021,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
         setAppointments((list) => [...list.filter((a) => !created.some((c) => c.id === a.id)), ...created]);
       }
     })();
-  }, [userId, syncedFor, appointments, blocks, businessHours, profile.travelBufferMinutes]);
+  }, [userId, syncedFor, appointments, blocks, businessHours, professionals, profile.travelBufferMinutes]);
 
   // Quando a internet volta: envia a fila e atualiza os dados
   useEffect(() => {
@@ -1750,6 +1767,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
         color: p.color,
         service_ids: p.serviceIds?.length ? p.serviceIds : null,
         is_active: p.isActive,
+        hours: p.hours?.length ? p.hours.map(hoursRow) : null,
         ...(id ? {} : { position: professionals.reduce((m, x) => Math.max(m, x.position + 1), 0) }),
       };
       const { data, error } = id
@@ -1825,7 +1843,14 @@ const StoreProviderInner = memo(function StoreProviderInner({
     async addBlock(b) {
       const { data, error } = await supabase
         .from('schedule_blocks')
-        .insert({ starts_at: b.startsAt, ends_at: b.endsAt, all_day: b.allDay, reason: b.reason ?? null })
+        .insert({
+          starts_at: b.startsAt,
+          ends_at: b.endsAt,
+          all_day: b.allDay,
+          reason: b.reason ?? null,
+          ...(b.professionalId ? { professional_id: b.professionalId } : {}),
+          ...(b.ownerOnly ? { owner_only: true } : {}),
+        })
         .select()
         .single();
       if (error) return fail(error);

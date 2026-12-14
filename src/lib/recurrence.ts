@@ -328,9 +328,12 @@ export const OPEN_SERIES_EXTEND_WHEN_DAYS = 180;
  * Não estende a série cuja última sessão foi cancelada ("este e os próximos" cancelados = série encerrada).
  * As datas que já têm outro compromisso ficam de fora (ctx: agenda, bloqueios e expediente).
  */
+type SeriesCtx = Omit<AvailabilityContext, 'appointments' | 'ignoreIds' | 'home' | 'professionalId'>;
+
 export function seriesToExtend(
   appointments: Appointment[],
-  ctx: Omit<AvailabilityContext, 'appointments' | 'ignoreIds' | 'home'>,
+  /** Expediente e folgas; com equipe, uma função que devolve os de cada profissional */
+  ctx: SeriesCtx | ((professionalId: string | undefined) => SeriesCtx),
   now = new Date(),
 ): { groupId: string; dates: Date[] }[] {
   const latest = new Map<string, Appointment>();
@@ -354,7 +357,7 @@ export function seriesToExtend(
       .filter(
         (d) =>
           !slotConflict(d, minutes, {
-            ...ctx,
+            ...(typeof ctx === 'function' ? ctx(last.professionalId) : ctx),
             appointments,
             home: last.locationType === 'home_service',
             professionalId: last.professionalId,

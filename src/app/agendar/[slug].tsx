@@ -73,15 +73,40 @@ interface PublicStudio {
   travel_buffer_minutes?: number;
   areas?: PublicArea[];
   services: PublicService[];
-  hours: {
-    day_of_week: number;
-    is_open: boolean;
-    open_time: string;
-    close_time: string;
-    break_start: string | null;
-    break_end: string | null;
-  }[];
+  hours: PublicHours[];
+  /** Equipe (plano Empresarial): quem a cliente pode escolher. Vazio = sem equipe */
+  team?: PublicMember[] | null;
 }
+
+interface PublicHours {
+  day_of_week: number;
+  is_open: boolean;
+  open_time: string;
+  close_time: string;
+  break_start: string | null;
+  break_end: string | null;
+}
+
+interface PublicMember {
+  /** 'owner' = a titular; senão o id da profissional */
+  key: string;
+  name: string;
+  color: string;
+  /** Serviços que ela faz; vazio = todos */
+  service_ids: string[] | null;
+  /** Expediente próprio; vazio = o do estúdio */
+  hours: PublicHours[] | null;
+}
+
+const toHours = (list: PublicHours[]): BusinessHours[] =>
+  list.map((h) => ({
+    dayOfWeek: h.day_of_week,
+    isOpen: h.is_open,
+    openTime: h.open_time,
+    closeTime: h.close_time,
+    breakStart: h.break_start ?? undefined,
+    breakEnd: h.break_end ?? undefined,
+  }));
 
 interface PublicArea {
   id: string;
@@ -91,6 +116,8 @@ interface PublicArea {
 }
 
 interface Busy {
+  /** De quem: 'owner' (titular), id da profissional ou 'all' (estúdio todo) */
+  who: string;
   start: number;
   end: number;
 }
@@ -102,17 +129,19 @@ const isoDate = (d: Date) =>
  * Horários ocupados (agendamentos, folgas e bloqueios) dos próximos dias.
  * A função do banco devolve só início e fim — nenhum dado de outras clientes.
  */
-async function fetchBusySlots(slug: string): Promise<Busy[] | null> {
+async function fetchBusySlots(slug: string, team: boolean): Promise<Busy[] | null> {
   // Um dia de folga para cada lado: quem abre o link pode estar em outro fuso
   const from = addDays(startOfDay(new Date()), -1);
-  const { data, error } = await supabase.rpc('get_public_busy_slots', {
+  // Com equipe, os ocupados de cada pessoa; sem equipe, só os da titular (como sempre foi)
+  const { data, error } = await supabase.rpc(team ? 'get_public_team_busy' : 'get_public_busy_slots', {
     p_slug: slug,
     p_start_date: isoDate(from),
     p_end_date: isoDate(addDays(from, DAYS_AHEAD + 2)),
   });
   // Falhou (ex: sem internet): null, para a tela não mostrar todos os horários como livres
   if (error) return null;
-  return ((data as { start_time: string; end_time: string }[]) ?? []).map((b) => ({
+  return ((data as { who?: string; start_time: string; end_time: string }[]) ?? []).map((b) => ({
+    who: b.who ?? 'all',
     start: new Date(b.start_time).getTime(),
     end: new Date(b.end_time).getTime(),
   }));
@@ -152,6 +181,8 @@ interface Booked {
   ends_at: string;
   status: 'pendente' | 'confirmado';
   total_price: number;
+  /** Com equipe: com quem ficou marcado */
+  professional_name?: string | null;
 }
 
 type Step = 'services' | 'local' | 'date' | 'details' | 'done';
@@ -230,6 +261,8 @@ export default function AgendarOnline() {
   const [number, setNumber] = useState('');
   const [complement, setComplement] = useState('');
   const [serviceIds, setServiceIds] = useState<string[]>([]);
+  // Equipe: com quem ('any' = sem preferência)
+  const [who, setWho] = useState('any');
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -249,7 +282,7 @@ export default function AgendarOnline() {
   // Recarrega os horários ocupados (ex: depois de alguém ocupar o horário escolhido)
   async function loadBusy() {
     setBusyLoading(true);
-    const slots = await fetchBusySlots(slug);
+    const slots = await fetchBusySlots(slug, !!studio?.team?.length);
     setBusyLoading(false);
     setBusyFailed(!slots);
     if (slots) setBusy(slots);
@@ -270,7 +303,7 @@ export default function AgendarOnline() {
       }
       setStudio(data as PublicStudio);
       trackPublic(slug, 'public_link_viewed');
-      const slots = await fetchBusySlots(slug);
+      const slots = await fetchBusySlots(slug, !!(data as PublicStudio).team?.length);
       if (cancelled) return;
       setBusyFailed(!slots);
       if (slots) setBusy(slots);
@@ -350,14 +383,7 @@ export default function AgendarOnline() {
   // -------------------------------------------------------------------
   // Regras de disponibilidade (as mesmas validadas pelo banco)
   // -------------------------------------------------------------------
-  const hours: BusinessHours[] = studio.hours.map((h) => ({
-    dayOfWeek: h.day_of_week,
-    isOpen: h.is_open,
-    openTime: h.open_time,
-    closeTime: h.close_time,
-    breakStart: h.break_start ?? undefined,
-    breakEnd: h.break_end ?? undefined,
-  }));
+  const hours: BusinessHours[] = toHours(studio.hours);
   const address = formatAddress({
     addressStreet: studio.address_street ?? undefined,
     addressNumber: studio.address_number ?? undefined,
@@ -393,9 +419,26 @@ export default function AgendarOnline() {
   const lastDay = addDays(today, DAYS_AHEAD);
   const earliest = new Date().getTime() + MIN_NOTICE_MIN * 60_000;
 
+  // Equipe: quem faz todos os serviços escolhidos
+  const team = studio.team ?? [];
+  const eligible = team.filter((m) => !m.service_ids?.length || serviceIds.every((id) => m.service_ids!.includes(id)));
+  const chosen = eligible.find((m) => m.key === who);
+  // Sem preferência: qualquer pessoa da equipe que faça os serviços. Sem equipe: a titular.
+  const people: { key: string; hours: BusinessHours[] }[] = team.length
+    ? (chosen ? [chosen] : eligible).map((m) => ({ key: m.key, hours: m.hours?.length ? toHours(m.hours) : hours }))
+    : [{ key: 'owner', hours }];
+
+  /** Horários livres no dia: com equipe, os de quem foi escolhida ou de qualquer uma (sem preferência). */
   function freeSlots(d: Date): number[] {
-    const h = hoursForDay(d, hours);
+    const all = new Set<number>();
+    for (const p of people) for (const m of personSlots(d, p.key, p.hours)) all.add(m);
+    return [...all].sort((a, b) => a - b);
+  }
+
+  function personSlots(d: Date, key: string, personHours: BusinessHours[]): number[] {
+    const h = hoursForDay(d, personHours);
     if (!h.isOpen || !duration || busyFailed) return [];
+    const mine = busy.filter((b) => b.who === 'all' || b.who === key);
     // Domicílio: só os dias da semana em que o estúdio atende o bairro escolhido
     if (home && (!area || !area.allowed_days.includes(d.getDay()))) return [];
     // Folgas e bloqueios vêm como horários ocupados: um dia de folga fica sem horários livres
@@ -407,7 +450,7 @@ export default function AgendarOnline() {
       if (s < earliest) continue;
       // Em domicílio, o deslocamento depois do atendimento também precisa estar livre
       const eBusy = e + buffer * 60_000;
-      if (busy.some((b) => b.start < eBusy && b.end > s)) continue;
+      if (mine.some((b) => b.start < eBusy && b.end > s)) continue;
       result.push(m);
     }
     return result;
@@ -416,7 +459,7 @@ export default function AgendarOnline() {
   function dayState(d: Date): 'past' | 'closed' | 'full' | 'open' {
     if (d < today || d > lastDay) return 'past';
     if (busyFailed) return 'full';
-    if (!hoursForDay(d, hours).isOpen) return 'closed';
+    if (!people.some((p) => hoursForDay(d, p.hours).isOpen)) return 'closed';
     if (home && area && !area.allowed_days.includes(d.getDay())) return 'closed';
     return freeSlots(d).length ? 'open' : 'full';
   }
@@ -439,6 +482,7 @@ export default function AgendarOnline() {
       p_name: name.trim(),
       p_whatsapp: onlyDigits(phone),
       p_notes: notes.trim() || null,
+      ...(team.length ? { p_professional: chosen ? who : 'any' } : {}),
       ...(needsLocal
         ? {
             p_location_type: home ? 'home_service' : 'fixed',
@@ -687,6 +731,33 @@ export default function AgendarOnline() {
                 {busyLoading ? 'Carregando…' : 'Tentar de novo'}
               </Text>
             </Pressable>
+          </View>
+        ) : null}
+        {team.length ? (
+          <View className="mb-3">
+            <Text className="mb-2 text-[13px] font-semibold text-ink">Com quem?</Text>
+            <View className="flex-row flex-wrap">
+              {[{ key: 'any', name: 'Sem preferência', color: '' }, ...eligible].map((m) => {
+                const on = (chosen ? who : 'any') === m.key;
+                return (
+                  <Pressable
+                    key={m.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={m.key === 'any' ? 'Sem preferência de profissional' : `Com ${m.name}`}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      setWho(m.key);
+                      setTime(null);
+                    }}
+                    className={`mb-2 mr-2 flex-row items-center rounded-full border px-3.5 py-2 ${
+                      on ? 'border-primary bg-primary-soft' : 'border-line bg-surface'
+                    }`}>
+                    {m.color ? <View className="mr-1.5 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: m.color }} /> : null}
+                    <Text className={`text-[14px] font-medium ${on ? 'text-primary-dark' : 'text-ink'}`}>{m.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         ) : null}
         <View className="rounded-card border border-line bg-surface p-4">
@@ -970,6 +1041,9 @@ export default function AgendarOnline() {
         <View className="mt-5 w-full rounded-card border border-line bg-surface p-4">
           <Text className="text-[15px] font-semibold text-ink">{serviceNames}</Text>
           <Text className="mt-1 text-[14px] text-ink">{when}</Text>
+          {booked.professional_name ? (
+            <Text className="text-[13px] text-ink">Com {booked.professional_name}</Text>
+          ) : null}
           <Text className="text-[13px] text-muted">
             {formatDuration(duration)} · {formatBRL(Number(booked.total_price))}
           </Text>

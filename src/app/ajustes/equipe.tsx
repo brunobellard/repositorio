@@ -13,7 +13,7 @@ import { colors } from '@/theme/colors';
 import type { Professional } from '@/types';
 
 export default function EquipeScreen() {
-  const { professionals, services, appointments, profile, saveProfessional, loading } = useStore();
+  const { professionals, services, appointments, profile, saveProfessional, updateProfile, loading } = useStore();
   const access = usePlanAccess();
   const insets = useSafeAreaInsets();
   const canTeam = access.has('multiProfessional');
@@ -62,9 +62,15 @@ export default function EquipeScreen() {
             <Avatar name={profile.ownerName || 'Você'} size={36} />
             <View className="ml-3 flex-1">
               <Text className="text-[15px] font-medium text-ink">{profile.ownerName || 'Você'}</Text>
-              <Text className="text-xs text-muted">Titular · dona da conta</Text>
+              <Text className="text-xs text-muted">
+                Titular · {profile.ownerBookable ? 'recebe agendamentos pelo link' : 'não recebe pelo link'}
+              </Text>
             </View>
-            <View className="h-3 w-3 rounded-full" style={{ backgroundColor: colors.primary }} />
+            <Toggle
+              label="Você recebe agendamentos pelo link"
+              value={profile.ownerBookable}
+              onChange={(on) => updateProfile({ ownerBookable: on })}
+            />
           </View>
 
           {professionals.map((p) => (
@@ -82,7 +88,7 @@ export default function EquipeScreen() {
                 <View className={`ml-3 flex-1 ${p.isActive ? '' : 'opacity-40'}`}>
                   <Text className="text-[15px] font-medium text-ink">{p.name}</Text>
                   <Text numberOfLines={1} className="text-xs text-muted">
-                    {p.isActive ? servicesText(p) : 'Desativada'}
+                    {p.isActive ? `${servicesText(p)} · ${p.hours?.length ? 'horário próprio' : 'horário do estúdio'}` : 'Desativada'}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.muted} style={{ marginHorizontal: 8 }} />
@@ -94,7 +100,20 @@ export default function EquipeScreen() {
 
         {!professionals.length ? (
           <Text className="mt-4 text-center text-[13px] text-muted">Nenhuma profissional cadastrada ainda.</Text>
-        ) : null}
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/ajustes/horarios')}
+            className="mt-4 flex-row items-center rounded-card border border-line bg-surface px-4 py-3 active:opacity-60">
+            <Ionicons name="time-outline" size={18} color={colors.primaryDark} />
+            <Text className="ml-3 flex-1 text-[14px] text-ink">Horário e folgas de cada profissional</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+          </Pressable>
+        )}
+        <Text className="mt-4 text-[12px] leading-4 text-muted">
+          No link de agendamento, a cliente escolhe com quem quer ser atendida ou “Sem preferência”. Cada pessoa só
+          aparece para os serviços que faz.
+        </Text>
       </ScrollView>
       <View
         className="absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-5 pt-3"

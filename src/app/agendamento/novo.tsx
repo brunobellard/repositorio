@@ -44,7 +44,7 @@ import {
 } from '@/lib/dates';
 import { formatBRL, formatPhone, isValidPhone, maskBRL, maskPhone, normalize } from '@/lib/format';
 import { hoursForDay, isWithinOpenHours, overlapsBreak, timeOffOn, WEEKDAYS_LONG } from '@/lib/hours';
-import { activeProfessionals, doesServices, professionalLabel } from '@/lib/team';
+import { activeProfessionals, blocksOf, doesServices, hoursOf, professionalLabel } from '@/lib/team';
 import { colors, paymentLabels } from '@/theme/colors';
 import type { LocationType, PaymentMethod } from '@/types';
 
@@ -73,9 +73,9 @@ function AppointmentForm() {
     clients,
     services: allServices,
     appointments,
-    blocks,
+    blocks: allBlocks,
     profile,
-    businessHours,
+    businessHours: studioHours,
     addAppointment,
     addClient,
     updateAppointments,
@@ -100,7 +100,7 @@ function AppointmentForm() {
   const initialOutside =
     !!editStart &&
     !isWithinOpenHours(
-      hoursForDay(editStart, businessHours),
+      hoursForDay(editStart, hoursOf(editing?.professionalId, professionals, studioHours)),
       minutesOfDay(editStart),
       minutesOfDay(new Date(editing!.endsAt)),
     );
@@ -132,6 +132,9 @@ function AppointmentForm() {
   // Quem pode atender: as ativas e, na edição, a que já estava no agendamento (mesmo desativada)
   const team = professionals.filter((p) => p.isActive || p.id === editing?.professionalId);
   const showTeam = activeProfessionals(professionals).length > 0 || !!editing?.professionalId;
+  // Expediente e folgas de quem vai atender (sem horário próprio, o do estúdio)
+  const businessHours = hoursOf(professionalId, professionals, studioHours);
+  const blocks = blocksOf(allBlocks, professionalId);
   const [saving, setSaving] = useState(false);
   const [rule, setRule] = useState<RecurrenceRule>(NO_REPEAT);
   const [conflicts, setConflicts] = useState<{ date: Date; reason: string }[] | null>(null);
@@ -236,7 +239,9 @@ function AppointmentForm() {
   const closedReason = dayOff
     ? `${formatDateShort(day)} está marcado como "${dayOff.reason ?? 'Folga'}".`
     : !dayHours.isOpen
-      ? `O estúdio não abre ${WEEKDAYS_LONG[day.getDay()].toLowerCase()}.`
+      ? professionalId && professionals.find((p) => p.id === professionalId)?.hours?.length
+        ? `${professionalLabel(professionalId, professionals, profile.ownerName)} não trabalha ${WEEKDAYS_LONG[day.getDay()].toLowerCase()}.`
+        : `O estúdio não abre ${WEEKDAYS_LONG[day.getDay()].toLowerCase()}.`
       : null;
   const need = Math.max(duration, slot);
   const now = new Date();
@@ -347,8 +352,27 @@ function AppointmentForm() {
   const occurrences = firstStart && (!editing || canRepeatEdit) ? generateOccurrences(firstStart, rule) : [];
 
   function toggleService(id: string) {
-    setServiceIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    const next = serviceIds.includes(id) ? serviceIds.filter((x) => x !== id) : [...serviceIds, id];
+    setServiceIds(next);
+    // A profissional escolhida não faz o serviço novo: o atendimento volta para a titular (BUG-031)
+    const pro = professionals.find((p) => p.id === professionalId);
+    if (pro && !doesServices(pro, next)) {
+      setProfessionalId(undefined);
+      notify(
+        `${pro.name} não faz este serviço`,
+        `O atendimento ficou com ${professionalLabel(undefined, professionals, profile.ownerName).replace(' (você)', '')}. Escolha outra profissional se quiser.`,
+        'info',
+      );
+    }
   }
+
+  // Trocou a profissional: o horário escolhido só sai se não estiver livre na agenda dela
+  const proChecked = useRef(professionalId);
+  useEffect(() => {
+    if (proChecked.current === professionalId) return;
+    proChecked.current = professionalId;
+    if (!editing && time !== null && !slots.some((s) => s.min === time && s.free)) setTime(null);
+  }, [professionalId, editing, time, slots]);
 
   // Nova cliente criada aqui segue as regras do cadastro completo (UX-13): nome com 2+ letras, WhatsApp com DDD
   const newClientNameOk = (newClient?.name.trim().length ?? 0) >= 2;
@@ -847,9 +871,16 @@ function AppointmentForm() {
                     sublabel={!can ? 'Não faz este serviço' : p && !p.isActive ? 'Desativada' : undefined}
                     selected={(professionalId ?? null) === (id ?? null)}
                     onPress={() => {
+                      // Quem não faz o serviço escolhido não pode atender (BUG-031)
+                      if (!can) {
+                        notify(
+                          `${p?.name ?? 'Ela'} não faz este serviço`,
+                          'Tire o serviço ou ajuste os serviços dela em Ajustes › Equipe.',
+                          'info',
+                        );
+                        return;
+                      }
                       setProfessionalId(id);
-                      // A agenda muda: o horário escolhido pode não estar livre para ela
-                      if (!editing) setTime(null);
                     }}
                   />
                 );

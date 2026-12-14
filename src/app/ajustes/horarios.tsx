@@ -17,6 +17,7 @@ import {
   WEEK_ORDER,
   WEEKDAYS_LONG,
 } from '@/lib/hours';
+import { blockTargetLabel, professionalLabel } from '@/lib/team';
 import { colors } from '@/theme/colors';
 import type { BusinessHours } from '@/types';
 
@@ -80,8 +81,59 @@ function TimeBox({ label, value, onChange }: { label: string; value: string; onC
 const REASONS = ['Folga', 'Feriado Nacional', 'Férias', 'Consulta médica', 'Curso'];
 
 export default function HorariosScreen() {
-  const { businessHours, saveBusinessHours, hoursAvailable, blocks, addBlock, removeBlock, appointments, clients } =
-    useStore();
+  const { professionals, profile } = useStore();
+  // Equipe: de quem é o expediente mostrado ('' = o estúdio e a titular)
+  const team = professionals.filter((p) => p.isActive);
+  const [who, setWho] = useState('');
+  const current = team.some((p) => p.id === who) ? who : '';
+  return (
+    <HeaderKeyboardView>
+      {team.length ? (
+        <View className="border-b border-line bg-surface px-5 pb-2 pt-3">
+          <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">De quem</Text>
+          <View className="flex-row flex-wrap">
+            <Chip
+              label={`Estúdio · ${professionalLabel(undefined, professionals, profile.ownerName)}`}
+              selected={current === ''}
+              onPress={() => setWho('')}
+            />
+            {team.map((p) => (
+              <Chip key={p.id} label={p.name} selected={current === p.id} onPress={() => setWho(p.id)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <HoursEditor key={current || 'estudio'} who={current} />
+    </HeaderKeyboardView>
+  );
+}
+
+/** Expediente e folgas de uma pessoa: who = '' (estúdio/titular) ou o id da profissional. */
+function HoursEditor({ who }: { who: string }) {
+  const {
+    businessHours: studioHours,
+    saveBusinessHours,
+    saveProfessional,
+    hoursAvailable,
+    blocks: allBlocks,
+    addBlock,
+    removeBlock,
+    appointments: allAppointments,
+    clients,
+    professionals,
+    profile,
+  } = useStore();
+  const pro = professionals.find((p) => p.id === who);
+  const hasTeam = professionals.some((p) => p.isActive);
+  // Profissional sem horário próprio segue o do estúdio
+  const [ownHours, setOwnHours] = useState(!!pro?.hours?.length);
+  const businessHours = pro?.hours?.length ? pro.hours : studioHours;
+  // Só os atendimentos de quem está sendo ajustado (no estúdio: os da titular)
+  const appointments = hasTeam ? allAppointments.filter((a) => (a.professionalId ?? '') === who) : allAppointments;
+  // Folgas mostradas: as dela; no estúdio, as do estúdio todo e as só da titular
+  const blocks = allBlocks.filter((b) => (pro ? b.professionalId === pro.id : !b.professionalId));
+  // Folga nova no estúdio com equipe: para todos ou só para a titular
+  const [offTarget, setOffTarget] = useState<'all' | 'owner'>('all');
   const [drafts, setDrafts] = useState<DayDraft[]>(() => businessHours.map(toDraft));
   const [saving, setSaving] = useState(false);
 
@@ -92,7 +144,9 @@ export default function HorariosScreen() {
   const [savingOff, setSavingOff] = useState(false);
 
   const original = businessHours.map(toDraft);
-  const dirty = JSON.stringify(drafts) !== JSON.stringify(original);
+  const dirty = pro
+    ? ownHours !== !!pro.hours?.length || (ownHours && JSON.stringify(drafts) !== JSON.stringify(original))
+    : JSON.stringify(drafts) !== JSON.stringify(original);
   const errors = new Map(drafts.map((d) => [d.dayOfWeek, validate(d)]));
   const hasErrors = [...errors.values()].some(Boolean);
 
@@ -117,8 +171,9 @@ export default function HorariosScreen() {
 
   /** Avisa se atendimentos já marcados ficam fora do novo expediente (eles não são alterados). */
   function save() {
-    if (hasErrors || saving) return;
-    const affected = appointmentsOutsideHours(appointments, newHours);
+    if ((ownHours || !pro) && hasErrors) return;
+    if (saving) return;
+    const affected = appointmentsOutsideHours(appointments, pro && !ownHours ? studioHours : newHours);
     if (!affected.length) return doSave();
     confirmAction(
       affected.length === 1
@@ -132,7 +187,9 @@ export default function HorariosScreen() {
 
   async function doSave() {
     setSaving(true);
-    const ok = await saveBusinessHours(newHours);
+    const ok = pro
+      ? await saveProfessional({ ...pro, hours: ownHours ? newHours : undefined })
+      : await saveBusinessHours(newHours);
     setSaving(false);
     if (ok) notify('Horários salvos', 'A agenda já segue o novo expediente.');
   }
@@ -159,6 +216,7 @@ export default function HorariosScreen() {
       endsAt: end.toISOString(),
       allDay: true,
       reason: reason.trim() || 'Folga',
+      ...(pro ? { professionalId: pro.id } : hasTeam && offTarget === 'owner' ? { ownerOnly: true } : {}),
     });
     setSavingOff(false);
     if (ok) {
@@ -181,8 +239,19 @@ export default function HorariosScreen() {
   }
 
   return (
-    <HeaderKeyboardView>
+    <>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        {pro ? (
+          <View className="mb-4 flex-row items-center rounded-card border border-line bg-surface px-4 py-3">
+            <View className="flex-1">
+              <Text className="text-[15px] font-medium text-ink">Horário próprio</Text>
+              <Text className="text-xs text-muted">
+                {ownHours ? `${pro.name} tem um expediente só dela.` : `${pro.name} segue o horário do estúdio.`}
+              </Text>
+            </View>
+            <Toggle label="Horário próprio" value={ownHours} onChange={setOwnHours} />
+          </View>
+        ) : null}
         {!hoursAvailable ? (
           <View className="mb-3 rounded-2xl bg-[#FBF3E4] p-3">
             <Text className="text-[13px] leading-5 text-[#8A6420]">
@@ -193,6 +262,8 @@ export default function HorariosScreen() {
         ) : null}
 
         {/* A. Expediente semanal */}
+        {!pro || ownHours ? (
+        <>
         <View className="flex-row items-center justify-between">
           <Text className="text-xs font-semibold uppercase tracking-wider text-muted">Expediente semanal</Text>
           <Pressable accessibilityRole="button" onPress={copyMonday} className="flex-row items-center py-1 active:opacity-60">
@@ -249,12 +320,15 @@ export default function HorariosScreen() {
           })}
         </View>
 
+        </>
+        ) : null}
+
         {dirty ? (
           <View className="mt-3">
             <Button
               title={saving ? 'Salvando…' : 'Salvar expediente'}
               onPress={save}
-              disabled={hasErrors || saving || !hoursAvailable}
+              disabled={((ownHours || !pro) && hasErrors) || saving || !hoursAvailable}
             />
           </View>
         ) : null}
@@ -271,6 +345,19 @@ export default function HorariosScreen() {
                   : `${formatDateShort(range.start)} · toque em outra data para um período`
                 : 'Toque na data (ou no início e no fim de um período)'}
             </Text>
+            {!pro && hasTeam ? (
+              <>
+                <Text className="mb-1.5 mt-4 text-[13px] font-medium text-muted">Para quem</Text>
+                <View className="flex-row flex-wrap">
+                  <Chip label="Todo o estúdio" selected={offTarget === 'all'} onPress={() => setOffTarget('all')} />
+                  <Chip
+                    label={`Só ${professionalLabel(undefined, professionals, profile.ownerName)}`}
+                    selected={offTarget === 'owner'}
+                    onPress={() => setOffTarget('owner')}
+                  />
+                </View>
+              </>
+            ) : null}
             <Text className="mb-1.5 mt-4 text-[13px] font-medium text-muted">Motivo (opcional)</Text>
             <View className="flex-row flex-wrap">
               {REASONS.map((r) => (
@@ -310,7 +397,10 @@ export default function HorariosScreen() {
                 </View>
                 <View className="ml-3 flex-1">
                   <Text className="text-[15px] font-medium text-ink">{b.reason ?? 'Folga'}</Text>
-                  <Text className="text-xs text-muted">{describeOff(b.startsAt, b.endsAt)}</Text>
+                  <Text className="text-xs text-muted">
+                    {describeOff(b.startsAt, b.endsAt)}
+                    {!pro && hasTeam ? ` · ${blockTargetLabel(b, professionals, profile.ownerName)}` : ''}
+                  </Text>
                 </View>
                 <Pressable accessibilityRole="button" accessibilityLabel="Remover folga"
                   hitSlop={8}
@@ -328,6 +418,6 @@ export default function HorariosScreen() {
           <EmptyState icon="calendar-outline" text="Nenhuma folga programada" />
         ) : null}
       </ScrollView>
-    </HeaderKeyboardView>
+    </>
   );
 }

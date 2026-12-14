@@ -22,7 +22,7 @@ import { addDays, atMinutes, formatDayTitle, isSameDay, startOfDay, startOfWeek 
 import { describeHours, hoursForDay, isWithinOpenHours, overlapsBreak, timeOffOn, weekRange, WEEKDAYS_LONG } from '@/lib/hours';
 import { formatBRL } from '@/lib/format';
 import { amountDue } from '@/lib/packages';
-import { type AgendaFilter, matchesFilter, professionalLabel } from '@/lib/team';
+import { type AgendaFilter, blocksOf, hoursOf, matchesFilter, professionalLabel } from '@/lib/team';
 import { colors } from '@/theme/colors';
 import type { ScheduleBlock } from '@/types';
 
@@ -40,10 +40,10 @@ function overlapsDay(b: ScheduleBlock, day: Date) {
 export default function AgendaScreen() {
   const {
     appointments: allAppointments,
-    blocks,
+    blocks: allBlocks,
     clients,
     profile,
-    businessHours,
+    businessHours: studioHours,
     packages,
     removeBlock,
     loading,
@@ -74,6 +74,21 @@ export default function AgendaScreen() {
     [allAppointments, teamFilter],
   );
   const proById = useMemo(() => new Map(professionals.map((p) => [p.id, p])), [professionals]);
+  // Filtro numa pessoa: o expediente e as folgas dela. "Todas": o expediente e as folgas do estúdio todo.
+  const filterPro = teamFilter === 'all' || teamFilter === '' ? undefined : teamFilter;
+  const businessHours = useMemo(
+    () => (filterPro ? hoursOf(filterPro, professionals, studioHours) : studioHours),
+    [filterPro, professionals, studioHours],
+  );
+  const blocks = useMemo(
+    () =>
+      !hasTeam
+        ? allBlocks
+        : teamFilter === 'all'
+          ? allBlocks.filter((b) => !b.professionalId && !b.ownerOnly)
+          : blocksOf(allBlocks, filterPro),
+    [allBlocks, hasTeam, teamFilter, filterPro],
+  );
   // Nos cartões, a cor e o nome de quem atende (só com "Todas": filtrado, todos são da mesma pessoa)
   const professionalOf =
     hasTeam && teamFilter === 'all'
@@ -312,7 +327,14 @@ export default function AgendaScreen() {
           </View>
           <Pressable accessibilityRole="button"
             onPress={() =>
-              router.push({ pathname: '/bloqueio/novo', params: { date: selected.toISOString() } })
+              router.push({
+                pathname: '/bloqueio/novo',
+                params: {
+                  date: selected.toISOString(),
+                  // Agenda filtrada numa pessoa: o bloqueio já vem para ela
+                  ...(hasTeam && teamFilter !== 'all' ? { para: teamFilter || 'owner' } : {}),
+                },
+              })
             }
             className="flex-row items-center rounded-full border border-line bg-surface px-3 py-1.5">
             <Ionicons name="lock-closed-outline" size={14} color={colors.ink} />
@@ -341,7 +363,11 @@ export default function AgendaScreen() {
             className="mx-4 mt-3 flex-row items-center rounded-card border border-dashed border-[#D9D1CF] bg-[#F3EFED] px-4 py-3">
             <Ionicons name="storefront-outline" size={18} color={colors.muted} />
             <View className="ml-2 flex-1">
-              <Text className="text-[14px] font-semibold text-ink">Estúdio fechado</Text>
+              <Text className="text-[14px] font-semibold text-ink">
+                {filterPro && proById.get(filterPro)?.hours?.length
+                  ? `${proById.get(filterPro)!.name} não trabalha neste dia`
+                  : 'Estúdio fechado'}
+              </Text>
               <Text className="text-xs text-muted">Dia fora do expediente semanal · toque para ajustar</Text>
             </View>
           </Pressable>

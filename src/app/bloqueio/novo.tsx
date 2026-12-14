@@ -8,13 +8,26 @@ import { useStore } from '@/data/store';
 import { closeModal, confirmAction, notify } from '@/lib/confirm';
 import { addDays, atMinutes, formatDayTitle, hmToMinutes, isSameDay, startOfDay, WEEKDAYS_SHORT } from '@/lib/dates';
 import { appointmentsBetween, describeAppointments, hoursForDay, weekRange } from '@/lib/hours';
+import { hoursOf, professionalLabel } from '@/lib/team';
 
 const REASONS = ['Almoço', 'Folga', 'Curso', 'Compromisso pessoal'];
 const DURATIONS = [30, 60, 90, 120, 180, 240];
 
 export default function NovoBloqueio() {
-  const params = useLocalSearchParams<{ date?: string }>();
-  const { addBlock, appointments, clients, businessHours } = useStore();
+  const params = useLocalSearchParams<{ date?: string; para?: string }>();
+  const { addBlock, appointments: allAppointments, clients, businessHours: studioHours, professionals, profile } = useStore();
+  // Equipe: para quem vale o bloqueio. 'all' = todo o estúdio, 'owner' = só a titular, ou o id da profissional
+  const team = professionals.filter((p) => p.isActive);
+  const [target, setTarget] = useState<string>(() =>
+    params.para === 'owner' || team.some((p) => p.id === params.para) ? params.para! : 'all',
+  );
+  const pro = target !== 'all' && target !== 'owner' ? target : undefined;
+  const businessHours = hoursOf(pro, professionals, studioHours);
+  // Atendimentos afetados: só os de quem fica bloqueado
+  const appointments =
+    target === 'all'
+      ? allAppointments
+      : allAppointments.filter((a) => (a.professionalId ?? 'owner') === (pro ?? 'owner'));
 
   const [kind, setKind] = useState<'horario' | 'dia'>('horario');
   const [day, setDay] = useState(startOfDay(params.date ? new Date(params.date) : new Date()));
@@ -57,14 +70,16 @@ export default function NovoBloqueio() {
     if (saving) return;
     setSaving(true); // trava no primeiro toque: evita bloqueio duplicado
     let ok: boolean;
+    const who = { ...(pro ? { professionalId: pro } : {}), ...(target === 'owner' ? { ownerOnly: true } : {}) };
     if (kind === 'dia') {
-      ok = await addBlock({ startsAt: day.toISOString(), endsAt: addDays(day, 1).toISOString(), allDay: true, reason });
+      ok = await addBlock({ startsAt: day.toISOString(), endsAt: addDays(day, 1).toISOString(), allDay: true, reason, ...who });
     } else {
       ok = await addBlock({
         startsAt: period.start.toISOString(),
         endsAt: period.end.toISOString(),
         allDay: false,
         reason,
+        ...who,
       });
     }
     if (ok) {
@@ -89,6 +104,23 @@ export default function NovoBloqueio() {
           { value: 'dia', label: 'Dia inteiro' },
         ]}
       />
+
+      {team.length ? (
+        <>
+          <SectionLabel>Para quem</SectionLabel>
+          <View className="flex-row flex-wrap">
+            <Chip label="Todo o estúdio" selected={target === 'all'} onPress={() => setTarget('all')} />
+            <Chip
+              label={professionalLabel(undefined, professionals, profile.ownerName)}
+              selected={target === 'owner'}
+              onPress={() => setTarget('owner')}
+            />
+            {team.map((p) => (
+              <Chip key={p.id} label={p.name} selected={target === p.id} onPress={() => setTarget(p.id)} />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       <SectionLabel>Data · {formatDayTitle(day)}</SectionLabel>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
