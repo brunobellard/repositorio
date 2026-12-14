@@ -24,8 +24,7 @@ export type PlanFeature =
   | 'retentionCRM'
   | 'autoEmail'
   | 'export'
-  | 'multiProfessional'
-  | 'prioritySupport';
+  | 'multiProfessional';
 
 export interface PlanLimits {
   /** null = ilimitado */
@@ -109,8 +108,9 @@ export const PLANS: Record<PlanTier, Plan> = {
     limits: { clients: null, appointmentsPerMonth: null, activeServices: null },
     benefits: [
       'Tudo do Intermediário',
-      'Equipe: cadastre as profissionais e veja a agenda de cada uma',
-      'Suporte prioritário',
+      'Equipe: agenda, horário e folgas de cada profissional',
+      'No link, a cliente escolhe com quem agendar',
+      'Comissão de cada profissional no Financeiro',
     ],
   },
 };
@@ -197,12 +197,8 @@ export const FEATURES: Record<PlanFeature, { minPlan: PlanTier; title: string; d
   multiProfessional: {
     minPlan: 'enterprise',
     title: 'Equipe',
-    description: 'Cadastre as profissionais do estúdio e marque cada atendimento na agenda de quem atende.',
-  },
-  prioritySupport: {
-    minPlan: 'enterprise',
-    title: 'Suporte prioritário',
-    description: 'Atendimento com prioridade.',
+    description:
+      'Cadastre as profissionais do estúdio, com horário, folgas e comissão de cada uma. No link, a cliente escolhe com quem agendar.',
   },
 };
 
