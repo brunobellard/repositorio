@@ -1,6 +1,6 @@
 // Computador: tela "Hoje", o resumo do dia (no celular não aparece: a Agenda já faz esse papel).
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { LatePaymentsBanner } from '@/components/agenda/late-payments-banner';
 import { OnlineRequestsBanner, pendingOnlineRequests } from '@/components/agenda/online-requests';
 import { Card, EmptyState, Screen, StatusPill } from '@/components/ui';
 import { useStore } from '@/data/store';
+import { useDesktop } from '@/hooks/useDesktop';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { requireFeature } from '@/lib/upgrade';
 import { formatDayTitle, formatTime, startOfDay } from '@/lib/dates';
@@ -110,7 +111,14 @@ function greeting(d: Date) {
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
+// No celular e abaixo de 1024 px a tela não existe (a Agenda faz esse papel): quem abre /hoje pelo endereço vai para a Agenda
 export default function HojeScreen() {
+  const desktop = useDesktop();
+  if (!desktop) return <Redirect href="/" />;
+  return <HojeDesktop />;
+}
+
+function HojeDesktop() {
   const { appointments, clients: allClients, clientHistory, professionals, profile, templates, transactions, blocks, businessHours } =
     useStore();
   const clients = useMemo(() => allClients.filter((c) => !c.removed), [allClients]);
