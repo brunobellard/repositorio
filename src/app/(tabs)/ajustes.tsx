@@ -160,8 +160,19 @@ export default function AjustesScreen() {
   }
   return (
     <Screen>
-      <ScreenTitle title="Ajustes" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
+      {/* Computador: o título rola junto com a página (sem faixa fixa cortando o conteúdo) */}
+      {desktop ? null : <ScreenTitle title="Ajustes" />}
+      <ScrollView
+        contentContainerStyle={
+          desktop
+            ? { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 40, width: '100%', maxWidth: 1152, alignSelf: 'center' }
+            : { paddingHorizontal: 20, paddingBottom: 40 }
+        }>
+        {desktop ? (
+          <View className="-mx-5">
+            <ScreenTitle title="Ajustes" />
+          </View>
+        ) : null}
         <Card className="flex-row items-center">
           {profile.logoUrl ? (
             <Image source={{ uri: profile.logoUrl }} style={{ width: 52, height: 52, borderRadius: 16 }} contentFit="cover" />
@@ -201,7 +212,7 @@ export default function AjustesScreen() {
         </Pressable>
 
         {/* Computador: as seções em duas colunas */}
-        <View style={desktop ? { flexDirection: 'row', gap: 20, alignItems: 'flex-start' } : undefined}>
+        <View style={desktop ? { flexDirection: 'row', gap: 24, alignItems: 'flex-start' } : undefined}>
         <View style={desktop ? { flex: 1 } : undefined}>
         <SectionLabel>Estúdio</SectionLabel>
         <Card className="py-1">
@@ -388,7 +399,7 @@ export default function AjustesScreen() {
         </Card>
         </View>
         </View>
-        <Text className="mt-4 text-center text-xs text-muted">{appVersionLabel()}</Text>
+        <Text className={`${desktop ? 'mt-8' : 'mt-4'} text-center text-xs text-muted`}>{appVersionLabel()}</Text>
       </ScrollView>
     </Screen>
   );
