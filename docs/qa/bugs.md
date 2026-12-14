@@ -711,7 +711,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** o valor aparece inteiro ("R$ 35,00").
 **Obtido:** aparece "R$ 35…". Com o ícone agora ao lado do número, sobram 88 px para o valor em 1024 px ("R$ 35,00" precisa de 98 px a 24 px de fonte); em 1152 px sobram 124 px, então valores de 4 dígitos ("R$ 1.234,00") também cortam. Em 1279 px sobram 156 px. Como o valor é dinheiro, o corte esconde justamente a informação do cartão.
 **Correção sugerida:** abaixo de 1280 px, diminuir a fonte do valor (por exemplo 20 px), ou voltar o ícone para a linha do rótulo, deixando o valor com a largura toda.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 12ada6d, 14/12/2026).
 
 ---
 
@@ -1570,3 +1570,20 @@ Web de produção, conta "Teste 2" (Empresarial). Larguras 1440, 1280, 1279, 115
 Limpeza: apagados pelo REST os 3 atendimentos e as 4 clientes de teste. O atendimento "QA celular" (15/12 às 10:00, R$ 40,00), criado para o teste no celular, também foi apagado: o teste ficou para depois. Conferido no banco: sobraram só os 2 agendamentos de novembro e a cliente "Bruno".
 
 Celular (canal preview): adiado pelo usuário (remarcar sem mudar o valor, ficha sem telefone, Bloquear horário e Clientes/Equipe abaixo de 1024 px).
+
+## Correção do BUG-033 (commit 12ada6d) · 14/12/2026
+Web de produção, conta "Teste 2". Dados de teste: 2 atendimentos de hoje da cliente "Bruno" (R$ 35,00 e R$ 1.199,00 com ajuste), para o "Previsto hoje" passar de R$ 35,00 a R$ 1.234,00.
+
+| Largura | Fonte do valor | Espaço do valor | "R$ 1.234,00" | Resultado |
+|---|---|---|---|---|
+| 1024 px | 22 px | 132 px | 121 px | ✅ inteiro ("R$ 35,00" também, antes de subir o valor) |
+| 1152 px | 22 px | 164 px | 121 px | ✅ inteiro |
+| 1279 px | 22 px | 196 px | 121 px | ✅ inteiro |
+| 1280 px | 24 px | 196 px | 132 px | ✅ inteiro |
+| 1440 px | 24 px | 236 px | 132 px | ✅ inteiro |
+
+Cada cartão mostra o ícone em cima, depois o rótulo e depois o valor, com a largura toda do cartão; em 1440 px só mudou a posição do ícone. Nenhum valor com reticências. BUG-033 fechado.
+
+Observação (baixa): em 1024 px sobram 11 px; um valor de 5 dígitos ("R$ 12.345,00", cerca de 132 px a 22 px) ainda cortaria nessa largura.
+
+Limpeza: apagados pelo REST os 2 atendimentos de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno" e a despesa de R$ 10 em Materiais.
