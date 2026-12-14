@@ -810,6 +810,20 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-041 · Média · Barra de cima a 1024 px com pedidos pelo link: o botão "Novo agendamento" sai da tela
+**Onde:** Computador, barra de cima, janela de 1024 px (commit f08d2c2)
+**Passos:**
+1. Ter pelo menos um pedido pelo link aguardando (agendamento `source = online`, `pendente`, no futuro).
+2. Abrir qualquer tela (Hoje, Agenda, Clientes, Financeiro) a 1024×768.
+
+**Esperado:** a busca encolhe e "N pedidos pelo link", "Link de agendamento" e "Novo agendamento" cabem na barra, encostados à direita.
+**Obtido:** a busca para no mínimo de 200 px, e os botões passam do fim da barra. "Novo agendamento" vai até x 1036 numa janela de 1024 px: fica cortado na borda e o selo N quase some. A 1100 px a busca fica com 240 px e tudo cabe; pela conta, o corte começa abaixo de uns 1060 px. Sem pedidos, cabe a 1024 (busca de 335 px).
+**Causa provável:** o `minWidth: 200` da busca, junto com os três botões de largura fixa (159 + 176 + 210 px mais os espaços), passa da largura útil da barra a 1024 px. Antes de f08d2c2 a busca encolhia até ~180 px.
+**Correção sugerida:** baixar o mínimo da busca (cabe "Buscar cliente" com ~140 px) ou, abaixo de ~1100 px, encurtar os botões: "N pedidos" sem "pelo link", "Link" ou só o ícone, ou esconder o selo N.
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1883,3 +1897,35 @@ Web de produção (entry-4541896d), conta "Teste 2". Nenhum dado criado. Para o 
 | 2 | 1024 e 1440 px | ✅ Hoje abre pelo endereço e pelo menu lateral, com as duas colunas ("Atendimentos de hoje" em x 256 e "Agora" em x 760, a 1024). |
 | 3 | Estreitar em Hoje | ✅ De 1440 para 900 px com Hoje aberta, a página vai para a Agenda. O console mostrou só "ResizeObserver loop completed with undelivered notifications", que aparece igual ao estreitar Clientes (é do redimensionamento, não do redirecionamento). |
 | 4 | Deslogado | ✅ /hoje leva ao login, a 1440 e a 375 px. |
+
+## Busca da barra de cima no computador (commit f08d2c2) · 14/12/2026
+Web de produção (entry-9b76afbe), conta "Teste 2". Dados de teste: a cliente "QA Pedido Link" com 2 pedidos pelo link (16 e 17/12, `pendente`, `source = online`).
+
+### Sem pedidos pelo link
+✅ Medido em Hoje, Agenda, Clientes e Financeiro (iguais nas 4 telas). O texto de exemplo nunca corta. Os botões ficam encostados à direita, numa linha só, sem sair da barra (62 px de altura).
+
+| Largura | Texto de exemplo | Texto / espaço | Campo |
+|---|---|---|---|
+| 1024 | "Buscar cliente" | 85 / 258 px | 335 px |
+| 1100 | "Buscar cliente" | 85 / 334 px | 411 px |
+| 1199 | "Buscar cliente" | 85 / 343 px | 420 px |
+| 1200 | "Buscar cliente por nome ou telefone" | 224 / 343 px | 420 px |
+| 1280 | "Buscar cliente por nome ou telefone" | 224 / 343 px | 420 px |
+| 1440 | "Buscar cliente por nome ou telefone" | 224 / 343 px | 420 px |
+
+### Com "2 pedidos pelo link"
+| Largura | Resultado |
+|---|---|
+| 1024 | ❌ Busca de 200 px ("Buscar cliente" inteiro), mas "Novo agendamento" vai até x 1036 e fica cortado na borda: **BUG-041**. |
+| 1100 | ✅ Busca de 240 px; tudo cabe e fica encostado à direita. |
+| 1199 | ✅ Busca de 339 px. |
+| 1200 | ✅ Busca de 340 px; "Buscar cliente por nome ou telefone" cabe (224 / 264 px). |
+| 1280 e 1440 | ✅ Busca de 420 px. Na 1440, conferido nas 4 telas. |
+
+### Atalhos e selo
+✅ O selo "/" aparece à direita do campo vazio e some ao digitar. A tecla / foca o campo. Enter com "pedido" leva a `/clientes?q=pedido`, filtrado, e o campo de cima volta vazio, com o selo. N abre Novo agendamento.
+
+### Abaixo de 1024 px e no celular
+✅ A 1023 e a 375 px a barra não aparece; os pedidos ficam na faixa "2 pedidos pelo link aguardando você" da Agenda, como antes. Nada rola para o lado.
+
+Limpeza: apagados pelo REST os 2 pedidos e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
