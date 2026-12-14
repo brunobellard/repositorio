@@ -23,21 +23,31 @@ import type { Appointment, Client } from '@/types';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-function Stat({ label, value, hint, icon }: { label: string; value: string; hint?: string; icon: IconName }) {
+function Stat({
+  label,
+  value,
+  hint,
+  icon,
+  narrow,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  icon: IconName;
+  narrow: boolean;
+}) {
   return (
     <Card className="flex-1 p-5">
+      {/* Ícone em cima: rótulo e valor ficam com a largura toda do cartão (não cortam a 1024 px) */}
+      <View className="mb-2 h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
+        <Ionicons name={icon} size={16} color={colors.primaryDark} />
+      </View>
       <Text numberOfLines={1} className="text-xs text-muted">
         {label}
       </Text>
-      {/* Ícone ao lado do número: o rótulo fica com a largura toda (não quebra a 1024 px) */}
-      <View className="mt-1 flex-row items-center justify-between">
-        <Text numberOfLines={1} className="flex-1 text-[24px] font-bold text-ink">
-          {value}
-        </Text>
-        <View className="ml-2 h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
-          <Ionicons name={icon} size={16} color={colors.primaryDark} />
-        </View>
-      </View>
+      <Text numberOfLines={1} className={`mt-0.5 font-bold text-ink ${narrow ? 'text-[22px]' : 'text-[24px]'}`}>
+        {value}
+      </Text>
       {hint ? <Text className="mt-0.5 text-[11px] text-muted">{hint}</Text> : null}
     </Card>
   );
@@ -191,15 +201,15 @@ export default function HojeScreen() {
         </Text>
 
         <View className="mb-2 flex-row gap-4">
-          <Stat
+          <Stat narrow={narrow}
             icon="calendar-outline"
             label="Atendimentos hoje"
             value={String(today.length)}
             hint={done ? `${done} ${done === 1 ? 'concluído' : 'concluídos'}` : undefined}
           />
-          <Stat icon="trending-up-outline" label="Previsto hoje" value={formatBRL(expected)} />
-          <Stat icon="wallet-outline" label="Recebido hoje" value={formatBRL(received)} />
-          <Stat
+          <Stat narrow={narrow} icon="trending-up-outline" label="Previsto hoje" value={formatBRL(expected)} />
+          <Stat narrow={narrow} icon="wallet-outline" label="Recebido hoje" value={formatBRL(received)} />
+          <Stat narrow={narrow}
             icon="link-outline"
             label="Pedidos pelo link"
             value={String(pending)}
