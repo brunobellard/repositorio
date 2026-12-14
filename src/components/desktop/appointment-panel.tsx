@@ -7,7 +7,7 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusPill } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { formatDayTitle, formatTime } from '@/lib/dates';
-import { formatBRL } from '@/lib/format';
+import { formatBRL, formatPhone } from '@/lib/format';
 import { professionalLabel } from '@/lib/team';
 import { colors } from '@/theme/colors';
 
@@ -60,7 +60,7 @@ export function AppointmentPanel({ id, onClose }: { id: string; onClose: () => v
       </View>
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         <Text className="text-[20px] font-bold text-ink">{client?.name ?? 'Cliente'}</Text>
-        {client?.whatsapp ? <Text className="text-[13px] text-muted">{client.whatsapp}</Text> : null}
+        {client?.whatsapp ? <Text className="text-[13px] text-muted">{formatPhone(client.whatsapp)}</Text> : null}
         <View className="mt-3 flex-row">
           <StatusPill status={a.status} />
         </View>

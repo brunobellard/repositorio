@@ -38,7 +38,7 @@ export function TeamHoursGrid() {
               key={p.id ?? 'titular'}
               accessibilityRole="button"
               accessibilityLabel={`Horários de ${p.name}`}
-              onPress={() => router.push('/ajustes/horarios')}
+              onPress={() => router.push({ pathname: '/ajustes/horarios', params: p.id ? { who: p.id } : {} })}
               className={`flex-row items-center px-4 py-2.5 hover:bg-bg ${i ? 'border-t border-line' : ''}`}>
               <View style={{ flex: 1.6 }} className="flex-row items-center pr-2">
                 <View className="mr-2 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />

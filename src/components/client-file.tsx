@@ -137,15 +137,16 @@ export function FichaCliente({ id, onGone }: { id: string; onGone?: () => void }
       </View>
 
       <View className="mt-3 flex-row gap-2">
-        <View className="flex-1">
-          <Button
-            title="WhatsApp"
-            icon="logo-whatsapp"
-            variant="whatsapp"
-            disabled={!client.whatsapp}
-            onPress={() => Linking.openURL(`https://wa.me/55${client.whatsapp}`)}
-          />
-        </View>
+        {client.whatsapp ? (
+          <View className="flex-1">
+            <Button
+              title="WhatsApp"
+              icon="logo-whatsapp"
+              variant="whatsapp"
+              onPress={() => Linking.openURL(`https://wa.me/55${client.whatsapp}`)}
+            />
+          </View>
+        ) : null}
         <View className="flex-1">
           <Button
             title="Agendar"

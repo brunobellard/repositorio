@@ -73,7 +73,7 @@ export function TopBar() {
       {pending ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${pending} pedidos pelo link aguardando`}
+          accessibilityLabel={`${pending} ${pending === 1 ? 'pedido' : 'pedidos'} pelo link aguardando`}
           onPress={() => router.navigate('/')}
           className="flex-row items-center rounded-xl bg-[#FBF1E1] px-3 py-2 active:opacity-70">
           <Ionicons name="globe-outline" size={16} color="#8A5A12" />

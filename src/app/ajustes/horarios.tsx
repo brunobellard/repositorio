@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
@@ -84,7 +85,9 @@ export default function HorariosScreen() {
   const { professionals, profile } = useStore();
   // Equipe: de quem é o expediente mostrado ('' = o estúdio e a titular)
   const team = professionals.filter((p) => p.isActive);
-  const [who, setWho] = useState('');
+  // Vindo da grade da Equipe (computador), já abre no horário da pessoa clicada
+  const params = useLocalSearchParams<{ who?: string }>();
+  const [who, setWho] = useState(params.who ?? '');
   const current = team.some((p) => p.id === who) ? who : '';
   return (
     <HeaderKeyboardView>
