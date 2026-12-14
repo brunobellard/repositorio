@@ -835,7 +835,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Obtido:** no outro período a lista aparece sem filtro, mas ao voltar o filtro Pix reaparece: "Pagamento · 1" no computador, "Filtrar · 1" no celular, com o selo e "7 transações · +R$ 508,00". Os selos ficam à vista, então ninguém é enganado, mas não é o que foi pedido.
 **Causa provável:** `financeiro.tsx` guarda `{ key: periodKey, f }` e só esconde o filtro quando a chave muda (`filterState.key === periodKey ? … : EMPTY`). Quando a chave volta a ser a mesma, o filtro guardado volta junto.
 **Correção sugerida:** zerar o estado quando o período muda (por exemplo, guardar o filtro vazio ao trocar de período, ou um efeito em `periodKey`).
-**Status:** aberto.
+**Status:** fechado · conferido em produção, no computador e na web do celular (commit c052b3c, 14/12/2026).
 
 ---
 
@@ -848,7 +848,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** a lista cabe na tela, ou rola dentro dela até o último item.
 **Obtido:** a lista abre para baixo, com altura máxima de 360 px, e vai de y 473 a 833 numa janela de 768 px. Rolando a lista até o fim, "Pedicure (1)" fica em y 772–810, abaixo da borda. A página atrás não rola com a lista aberta, então o último serviço não pode ser marcado sem fechar, rolar a página e abrir de novo. A 1440×900, com o botão em y 533, cabe (último item até y 876).
 **Correção sugerida:** limitar a altura da lista ao espaço até o fim da janela (`innerHeight − topo − margem`) ou abrir para cima quando não couber embaixo.
-**Status:** aberto.
+**Status:** fechado · conferido em produção a 1024×768 (commit c052b3c, 14/12/2026).
 
 ---
 
@@ -2018,3 +2018,22 @@ Web de produção (entry-7210d732), conta "Teste 2". A conta já tinha os dados 
 Não testado: o app no celular (só a web a 375 px).
 
 Limpeza: o pacote foi apagado pelo `delete_package`, que também apagou a receita dele. As 2 despesas e a cliente de teste foram apagadas pelo REST. Conferido no banco: 11 transações (as 10 de exemplo e a despesa de R$ 10 da base), nenhuma com "QA", nenhum pacote. A cliente "Bruno" e os seus 2 agendamentos de novembro estão iguais; tema #6B8E78; nenhuma profissional e nenhum bloqueio. Os dados de exemplo ficaram como estavam.
+
+## Reteste dos BUG-042 e BUG-043 e do clique fora das listas do Financeiro (commit c052b3c) · 14/12/2026
+Web de produção (entry-c7f18042), conta "Teste 2", com os dados de exemplo mantidos. Dados criados pelo QA: 2 despesas em 13/12 (R$ 50 Aluguel no Pix; R$ 20 Materiais sem forma). Dezembro ficou com 12 transações e saldo +R$ 843,00.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | BUG-042 no computador (1024×768) | ✅ Pix ligado ("7 transações · +R$ 508,00"), "Esta semana" e de volta a "Este mês": "Pagamento" sem número, sem selos, sem "Limpar filtros" e com a lista inteira ("12 transações · +R$ 843,00"). Com Pix + Esmaltação em gel ("2 transações · +R$ 148,00"), novembro e de volta a dezembro: o mesmo, filtro apagado. **BUG-042 fechado.** |
+| 2 | BUG-042 no celular (375 px, web) | ✅ Com Pix ("Filtrar · 1"), "Esta semana" e de volta: botão "Filtrar", sem selos e sem linha de resumo. Com Pix + Esmaltação ("Filtrar · 2"), novembro e de volta: o mesmo. |
+| 3 | BUG-043, Serviço a 1024×768 | ✅ Com o botão em y 440–467, a lista abre embaixo (y 473–756, altura máxima de 283 px) e rola por dentro; "Pedicure (1)" é alcançada e marcada ("1 transação · +R$ 75,00"). Com o botão em y 693–720, perto do fim da janela, a lista abre para cima (y 327–687). **BUG-043 fechado.** |
+| 4 | BUG-043, Pagamento a 1024×768 | ✅ O botão fica em x 860–968, e a lista é puxada para dentro (x 716–1016, 8 px da borda direita). Ela abre para cima (y 503–650) e não passa da borda. |
+| 5 | Clique fora | ✅ Lista aberta e clique numa barra do gráfico (dias 11 e 14): a lista só fecha. A dica aparece enquanto o mouse está na barra, mas some ao tirar o mouse, ou seja, não ficou presa. Para comparar, um clique direto na barra deixa a dica presa. Clique fora em cima de "Entradas": a lista fecha e o filtro Entradas não liga (continuam 12 transações). O X e o Esc também fecham. |
+| 6 | Regressão no computador | ✅ Contagens Pix (7), Crédito (2), Débito (1), Dinheiro (1); 9 serviços. O ✕ do selo Pedicure tira só esse filtro. Débito + Saídas: "0 transações · R$ 0,00" e "Nada encontrado com esses filtros". "Limpar filtros" tira o Débito e mantém "Saídas", que não é filtro da lista ("2 transações · −R$ 70,00"). Cartões e gráfico iguais com qualquer filtro. |
+| 7 | Regressão no celular | ✅ "Filtrar transações" com as mesmas contagens. "Ver N transações" acompanha a seleção (12 → 7 → 2 → 1 → 0) e fecha a folha. Débito + Pedicure: "Nada encontrado com esses filtros". "Limpar" tira tudo (volta a "Ver 12"). Crédito: "Filtrar · 1", selo e "2 transações · +R$ 210,00"; o ✕ do selo volta à lista inteira. |
+
+Observação: depois de marcar um item, a lista de baixo encolhe e a página sobe, mas a janela da lista fica onde abriu (fica solta sobre a tabela até ser fechada). Não atrapalha o uso.
+
+Não testado: o app no celular (só a web a 375 px).
+
+Limpeza: as 2 despesas foram apagadas pelo REST. Conferido no banco: 11 transações (as 10 de exemplo e a despesa de R$ 10 da base), nenhuma com "QA"; 17 agendamentos (os 2 da cliente "Bruno" e os 15 de exemplo); nenhum pacote e nenhuma profissional. Os dados de exemplo ficaram como estavam.
