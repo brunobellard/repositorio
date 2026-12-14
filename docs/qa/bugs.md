@@ -1747,3 +1747,22 @@ Para sair sem pedir senha, a sessão foi guardada no próprio navegador e devolv
 Observação (baixa): as barrinhas de baixo não têm nome para leitores de tela; como o painel todo é decorativo (`aria-hidden`), não afeta quem usa leitor de tela.
 
 Limpeza: apagados pelo REST os 4 lançamentos, o atendimento e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
+
+## Ajustes do login: janela "Esqueci minha senha" e tela sem rolagem no notebook (commit 9416d27) · 14/12/2026
+Web de produção (entry-6a9430f6), deslogado. A sessão da conta de teste foi guardada no próprio navegador e devolvida no fim. Nenhuma senha foi digitada; no campo de e-mail foi usado um endereço fictício. Nenhum dado criado.
+
+### A) "Esqueci minha senha"
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Janela a partir de 768 px | ✅ A 1366×768 e a 768×900, a janela fica centralizada (desvio 0 nos dois eixos), sobre um fundo `rgba(0, 0, 0, 0.4)`. O cartão branco tem 420 px (`max-width: 420px`), cantos de 16 px, sombra `0 20px 48px` e 24 px de espaçamento interno. O X fica no canto superior direito. O X, o "Cancelar" e o clique fora fecham. O e-mail digitado no login vem preenchido. |
+| 2 | Abaixo de 768 px | ✅ A 375 px continua a folha na base (encostada embaixo, largura toda), com o tracinho e sem X. |
+| 3 | Enviar o link | ⏳ Não testado: não há e-mail de teste, e enviar dispararia um e-mail real. |
+
+### B) Sem rolagem no notebook
+| # | Item | Resultado |
+|---|---|---|
+| 1 | 1366×768 e 1366×650 | ✅ Nas abas Entrar e Criar conta, nenhuma coluna nem a página rola. A 1366×650 em Criar conta, os 4 campos e o botão aparecem inteiros (botão de 517 a 565 px, cartão de 60 a 590 px). Na vitrine, o logo (71–115 px) e as bolinhas (até 583 px) aparecem inteiros. |
+| 2 | Campos e cartão | ✅ Campos com 44 px de altura; cartão do formulário com 24 px de espaçamento interno. |
+| 3 | Título da vitrine | ✅ 24/30 px a 1366×768, 1366×650 e 1440×859; 30/38 px a 1440×900. |
+| 4 | 1366×520 | ✅ As duas colunas rolam (formulário 594 px em 520 px; vitrine 564 px em 520 px), como reserva. |
+| 5 | Abaixo de 768 px | ✅ A 767 e a 375 px, campos com a altura normal (46 px) e sem vitrine. |
