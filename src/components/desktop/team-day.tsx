@@ -112,6 +112,8 @@ export function TeamDay({
               travelBufferMinutes={travelBufferMinutes}
               selectedId={selectedId}
               onDragAppointment={onDragAppointment}
+              // Só existe no computador: pausa com listras, como na agenda de uma pessoa só
+              hatchBreaks
             />
           </View>
         ))}

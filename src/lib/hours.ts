@@ -115,6 +115,8 @@ export function describeAppointments(list: Appointment[], clients: Client[]): st
 /**
  * Horários livres de um dia (minutos desde a meia-noite): expediente menos atendimentos e bloqueios.
  * Hoje, o que já passou não conta. Sobras menores que `minMinutes` ficam de fora.
+ * Atendimento em domicílio ocupa também o deslocamento depois dele (o "ocupado até" gravado pelo banco,
+ * ou, se ainda não sincronizou, o fim mais `travelBufferMin`), como na hora de marcar.
  */
 export function freeRanges(
   day: Date,
@@ -123,6 +125,7 @@ export function freeRanges(
   blocks: ScheduleBlock[],
   now = new Date(),
   minMinutes = 30,
+  travelBufferMin = 0,
 ): [number, number][] {
   const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
   const dayEnd = dayStart + 86_400_000;
@@ -133,7 +136,14 @@ export function freeRanges(
   const busy: [number, number][] = [
     ...appointments
       .filter((a) => a.status !== 'cancelado' && new Date(a.startsAt).getTime() < dayEnd && new Date(a.endsAt).getTime() > dayStart)
-      .map((a) => [toMin(a.startsAt), toMin(a.endsAt)] as [number, number]),
+      .map((a) => {
+        const busyEnd = a.busyUntil
+          ? a.busyUntil
+          : a.locationType === 'home_service' && travelBufferMin
+            ? new Date(new Date(a.endsAt).getTime() + travelBufferMin * 60_000).toISOString()
+            : a.endsAt;
+        return [toMin(a.startsAt), toMin(busyEnd)] as [number, number];
+      }),
     ...blocks
       .filter((b) => new Date(b.startsAt).getTime() < dayEnd && new Date(b.endsAt).getTime() > dayStart)
       .map((b) => [toMin(b.startsAt), toMin(b.endsAt)] as [number, number]),

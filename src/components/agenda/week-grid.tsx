@@ -29,9 +29,26 @@ interface Props {
   large?: boolean;
 }
 
-/** Cores do cartão no computador: concluído em verde, confirmado no tom do tema, pendente em âmbar */
+/** O tema é esverdeado? (matiz entre 70° e 170°): aí o concluído não pode ser verde também */
+function isGreenish(hex: string) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return false;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max - min < 0.08) return false; // quase cinza
+  const d = max - min;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const hue = (h * 60 + 360) % 360;
+  return hue >= 70 && hue <= 170;
+}
+
+/** Cores do cartão no computador: concluído em verde (azul nos temas verdes), confirmado no tom do tema, pendente em âmbar */
 function cardColors(status: Appointment['status']) {
-  if (status === 'concluido') return { bg: statusInfo.confirmado.bg, border: statusInfo.confirmado.color };
+  if (status === 'concluido') {
+    const done = isGreenish(colors.primary) ? statusInfo.concluido : statusInfo.confirmado;
+    return { bg: done.bg, border: done.color };
+  }
   if (status === 'confirmado') return { bg: colors.primarySoft, border: colors.primary };
   return { bg: statusInfo[status].bg, border: statusInfo[status].color };
 }

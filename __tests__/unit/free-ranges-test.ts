@@ -35,6 +35,18 @@ describe('horários livres do dia', () => {
     expect(freeRanges(monday, hours, list, [], local(2030, 3, 4, 10, 7))).toEqual([[10 * 60 + 15, 12 * 60]]);
   });
 
+  it('domicílio: o deslocamento depois do atendimento também ocupa (BUG-034)', () => {
+    // Gravado pelo banco: ocupado até 10:15
+    const synced = appt({ startsAt: iso(9), endsAt: iso(9, 45), locationType: 'home_service', busyUntil: iso(10, 15) });
+    expect(freeRanges(monday, hours, [synced], [], before)[0]).toEqual([10 * 60 + 15, 12 * 60]);
+    // Ainda sem o "ocupado até": usa o deslocamento atual (30 min)
+    const offline = appt({ startsAt: iso(9), endsAt: iso(9, 45), locationType: 'home_service' });
+    expect(freeRanges(monday, hours, [offline], [], before, 30, 30)[0]).toEqual([10 * 60 + 15, 12 * 60]);
+    // No estúdio, sem deslocamento
+    const fixed = appt({ startsAt: iso(9), endsAt: iso(9, 45) });
+    expect(freeRanges(monday, hours, [fixed], [], before, 30, 30)[0]).toEqual([9 * 60 + 45, 12 * 60]);
+  });
+
   it('dia fechado ou que já passou: nada livre', () => {
     expect(freeRanges(local(2030, 3, 3), weekHours[0], [], [], before)).toEqual([]);
     expect(freeRanges(monday, hours, [], [], local(2030, 3, 5, 8))).toEqual([]);

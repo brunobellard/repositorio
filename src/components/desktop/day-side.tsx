@@ -82,6 +82,7 @@ export function DaySummary({
   hours,
   blocks,
   freeNote,
+  travelBufferMinutes = 0,
   onNew,
   onBlock,
 }: DayProps & {
@@ -90,6 +91,8 @@ export function DaySummary({
   blocks: ScheduleBlock[];
   /** Em vez da lista de horários livres (dia fechado, folga, ou equipe sem pessoa escolhida) */
   freeNote?: string;
+  /** Deslocamento depois de atendimento em domicílio (Ajustes), para quem ainda não sincronizou o "ocupado até" */
+  travelBufferMinutes?: number;
 }) {
   // Relógio: o que já passou sai dos horários livres (atualiza a cada minuto)
   const [now, setNow] = useState(() => new Date());
@@ -97,7 +100,7 @@ export function DaySummary({
     const t = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(t);
   }, []);
-  const free = freeNote ? [] : freeRanges(day, hours, appointments, blocks, now);
+  const free = freeNote ? [] : freeRanges(day, hours, appointments, blocks, now, 30, travelBufferMinutes);
   const freeText = free.map(([s, e]) => `${hm(s)}–${hm(e)}`).join(', ');
   const next = appointments
     .filter((a) => new Date(a.startsAt).getTime() > now.getTime())

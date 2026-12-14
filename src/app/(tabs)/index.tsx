@@ -560,6 +560,7 @@ export default function AgendaScreen() {
               expected={expected}
               hours={dayHours}
               blocks={dayBlocks}
+              travelBufferMinutes={profile.travelBufferMinutes}
               freeNote={
                 dayOff
                   ? `${dayOff.reason ?? 'Folga'}: sem horários livres.`
