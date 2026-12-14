@@ -223,12 +223,13 @@ export default function HojeScreen() {
           <LatePaymentsBanner />
         </View>
 
-        <View className="mt-4 flex-row items-start gap-6">
+        {/* As duas colunas com a mesma altura: o cartão da esquerda estica até o fim da coluna da direita */}
+        <View className="mt-4 flex-row gap-6" style={{ alignItems: 'stretch' }}>
           {/* Coluna principal (2/3): atendimentos de hoje com ações rápidas */}
           <View style={{ flex: 2, minWidth: 0 }}>
             <Section>Atendimentos de hoje</Section>
             {today.length ? (
-              <Card className="py-1">
+              <Card className="flex-1 py-1">
                 {today.map((a, i) => {
                   const past = new Date(a.endsAt).getTime() <= nowMs;
                   const started = new Date(a.startsAt).getTime() <= nowMs;
@@ -283,7 +284,7 @@ export default function HojeScreen() {
                 })}
               </Card>
             ) : (
-              <Card>
+              <Card className="flex-1 justify-center">
                 <EmptyState
                   icon="sunny-outline"
                   text="Nenhum atendimento hoje"
@@ -295,7 +296,8 @@ export default function HojeScreen() {
           </View>
 
           {/* Coluna lateral (1/3): agora, aniversariantes e clientes para chamar de volta */}
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 16 }}>
+            <View>
             <Section>{hasTeam ? 'Equipe agora' : 'Agora'}</Section>
             <Card className="py-1">
               {status.map((p, i) => (
@@ -320,8 +322,9 @@ export default function HojeScreen() {
               <Ionicons name="calendar-outline" size={16} color={colors.ink} />
               <Text className="ml-2 text-[14px] font-semibold text-ink">Abrir a agenda do dia</Text>
             </Pressable>
+            </View>
 
-            <View className="mt-6">
+            <View>
               <Section>Aniversariantes da semana</Section>
               <Card className="py-1">
                 {!access.hasRetentionCRM ? (
@@ -365,7 +368,7 @@ export default function HojeScreen() {
               </Card>
             </View>
 
-            <View className="mt-6">
+            <View>
               <Section
                 right={
                   recall.length && access.hasRetentionCRM ? (

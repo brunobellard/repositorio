@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { ExportClientsSheet } from '@/components/export-sheets';
 import { ClientsSkeleton } from '@/components/skeleton';
@@ -12,6 +12,7 @@ import { balancesByClient } from '@/lib/balance';
 import { useStore } from '@/data/store';
 import { useDesktop } from '@/hooks/useDesktop';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { typingIn } from '@/lib/typing-in';
 import { requireFeature } from '@/lib/upgrade';
 import { notify } from '@/lib/confirm';
 import { formatDateShort, MONTHS } from '@/lib/dates';
@@ -133,8 +134,6 @@ export default function ClientesScreen() {
   // Computador: a ficha abre ao lado da lista
   const desktop = useDesktop();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Largura da lista (computador): com pouco espaço, a busca fica em cima e os filtros embaixo
-  const [listWidth, setListWidth] = useState(0);
   const open = (id: string) =>
     desktop ? setSelectedId(id) : router.push({ pathname: '/clientes/[id]', params: { id } });
   const showFile = desktop && !!selectedId && clients.some((c) => c.id === selectedId);
@@ -144,15 +143,31 @@ export default function ClientesScreen() {
       {exportButton}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Nova cliente"
+        accessibilityLabel="Nova cliente (atalho C)"
         onPress={() => router.push('/clientes/nova')}
         className="flex-row items-center rounded-full bg-primary px-3 py-1.5 active:opacity-80">
         <Ionicons name="add" size={15} color={colors.onPrimary} />
         <Text className="ml-1 text-[13px] font-semibold text-on-primary">Nova cliente</Text>
+        <Text className="ml-2 rounded bg-white/20 px-1.5 text-[11px] font-semibold text-on-primary">C</Text>
       </Pressable>
     </View>
   ) : (
     exportButton
+  );
+  // Computador: tecla C abre "Nova cliente" (só com esta tela aberta e fora de um campo de texto)
+  useFocusEffect(
+    useCallback(() => {
+      if (!desktop || typeof document === 'undefined') return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
+        if (e.key === 'c' || e.key === 'C') {
+          e.preventDefault();
+          router.push('/clientes/nova');
+        }
+      };
+      document.addEventListener('keydown', onKey);
+      return () => document.removeEventListener('keydown', onKey);
+    }, [desktop]),
   );
   useEffect(() => {
     if (!showFile || typeof document === 'undefined') return;
@@ -165,9 +180,7 @@ export default function ClientesScreen() {
   const withFile = (list: ReactNode) =>
     desktop ? (
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <View style={{ flex: 1, minWidth: 0 }} onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}>
-          {list}
-        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>{list}</View>
         {showFile && selectedId ? (
           <SidePanelFrame onClose={() => setSelectedId(null)}>
             <FichaCliente key={selectedId} id={selectedId} onGone={() => setSelectedId(null)} />
@@ -196,7 +209,7 @@ export default function ClientesScreen() {
     } ${index === length - 1 ? 'rounded-b-card' : ''}`;
 
   const chips = (
-      <View className={desktop && listWidth >= 1000 ? 'flex-row flex-wrap justify-end' : 'flex-row flex-wrap pb-1'}>
+      <View className={desktop ? 'flex-row flex-wrap' : 'flex-row flex-wrap pb-1'}>
         <FilterChip label="Todas" active={filter === 'todas'} onPress={() => setFilter('todas')} />
         <FilterChip
           label="Para chamar de volta"
@@ -212,23 +225,22 @@ export default function ClientesScreen() {
         />
       </View>
   );
-  // Computador: busca à esquerda e filtros à direita, na mesma linha
+  // Computador: a busca é a da barra de cima (Enter traz para cá); aqui ficam os filtros à esquerda
+  // e, se veio uma busca, um selo com o termo e o X para limpar
   const searchBar = desktop ? (
-    <View className={listWidth >= 1000 ? 'mx-5 mb-2 flex-row items-start gap-4' : 'mx-5 mb-1 gap-3'}>
-      <View
-        className={`${listWidth >= 1000 ? 'flex-1' : ''} flex-row items-center rounded-2xl border border-line bg-surface px-3`}
-        style={{ maxWidth: 440 }}>
-        <Ionicons name="search" size={18} color={colors.muted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Buscar por nome ou telefone"
-          placeholderTextColor={colors.muted}
-          accessibilityLabel="Buscar por nome ou telefone"
-          className="flex-1 px-2 py-2.5 text-[15px] text-ink"
-        />
-      </View>
-      <View className={listWidth >= 1000 ? 'flex-1' : ''}>{chips}</View>
+    <View className="mx-5 mb-1 flex-row flex-wrap items-start">
+      {query.trim() ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Limpar busca por ${query.trim()}`}
+          onPress={() => setQuery('')}
+          className="mb-2 mr-2 flex-row items-center rounded-full border border-primary bg-primary-soft px-3 py-1.5">
+          <Ionicons name="search" size={13} color={colors.primaryDark} />
+          <Text className="ml-1.5 text-[13px] font-semibold text-primary-dark">{`"${query.trim()}"`}</Text>
+          <Ionicons name="close" size={14} color={colors.primaryDark} style={{ marginLeft: 6 }} />
+        </Pressable>
+      ) : null}
+      {chips}
     </View>
   ) : (
     <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />

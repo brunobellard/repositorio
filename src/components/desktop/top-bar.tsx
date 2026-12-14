@@ -9,14 +9,9 @@ import { pendingOnlineRequests } from '@/components/agenda/online-requests';
 import { shareBookingLink, useBookingLink } from '@/components/share-link-button';
 import { useStore } from '@/data/store';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { typingIn } from '@/lib/typing-in';
 import { requireFeature } from '@/lib/upgrade';
 import { colors } from '@/theme/colors';
-
-/** Tecla digitada num campo de texto não é atalho */
-function typingIn(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-}
 
 export function TopBar() {
   const { appointments, profile } = useStore();
