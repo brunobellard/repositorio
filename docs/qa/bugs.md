@@ -676,6 +676,19 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-031 · Baixa · Profissional que "Não faz este serviço" pode ser escolhida e o agendamento é salvo sem aviso
+**Onde:** Novo agendamento (e Editar agendamento), seção "Profissional" · plano Empresarial (commit 725817a)
+**Passos:**
+1. Em Ajustes > Equipe, cadastrar uma profissional só com o serviço Manicure.
+2. Em Novo agendamento, escolher essa profissional e marcar Manicure + Pedicure.
+
+**Esperado:** a profissional que não faz o serviço não pode ser escolhida, ou ao agendar o app avisa e pede confirmação ("QA Bia não faz Pedicure. Agendar mesmo assim?").
+**Obtido:** o chip dela mostra "Não faz este serviço", mas continua selecionado; "Agendar" fica liberado e o atendimento é gravado com ela (Manicure + Pedicure, conferido no banco). O banco também não confere os serviços da profissional.
+**Correção sugerida:** ao marcar um serviço que ela não faz, desmarcar a profissional (voltar para "você") ou pedir confirmação ao agendar. Se for de propósito deixar livre, fechar como "não é bug".
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1358,3 +1371,30 @@ Teste feito pelo usuário no celular; resultado repassado pela sessão principal
 | 5 | Ajustes, rodapé com a versão | ✅ "Versão 1.0.0 · atualizado em 12/12" (conferido pelo usuário em 13/12/2026), condizente com o EAS Update de 36b85a9 publicado em 12/12. |
 
 **Status:** nenhum bug novo. Os testes no celular que estavam pendentes (modo avião e versão em Ajustes) estão concluídos.
+
+
+## Empresarial fase 1: equipe de profissionais (commit 725817a) · 13/12/2026
+Web de produção (entry-8676a9f5). Conta "Teste 2" (Empresarial, ativa) para os casos 1 e 3 a 9; conta "QA Estúdio" (Pro) para o caso 2. Profissionais de teste "QA Ana" (todos os serviços, azul) e "QA Bia" (só Manicure, laranja) e cliente "QA Equipe Cliente" criadas para o teste. Celular (EAS Update) não testado nesta rodada.
+
+| # | Caso | Resultado |
+|---|---|---|
+| 9 | Sem equipe (Empresarial, nenhuma profissional) | ✅ Agenda sem filtros e formulário sem a seção "Profissional". Depois de apagar as profissionais de teste, os filtros somem de novo (após a sincronização). |
+| 1a | Ajustes > Equipe | ✅ Titular "Bruno · Titular · dona da conta"; "Nenhuma profissional cadastrada ainda."; "Adicionar profissional" cria com nome, cor e serviços ("Todos os serviços" grava sem lista; "Manicure" grava só esse serviço). |
+| 1b | Desativar e reativar | ✅ Desativar pede confirmação: "Desativar QA Ana? QA Ana tem 2 atendimentos marcados. Eles continuam na agenda dela, mas ela deixa de aparecer para novos agendamentos." Cancelar mantém ativa; confirmar mostra "Desativada". No editar de um atendimento dela aparece "QA Ana · Desativada"; o banco recusa novo agendamento com ela ("Profissional não encontrada ou desativada"). Reativar volta a "Todos os serviços" sem pedir confirmação. |
+| 2 | Conta Pro (QA Estúdio) | ✅ Linha "Equipe" com a etiqueta "Empresarial"; ao tocar abre "Em breve no plano Empresarial · Estamos preparando este plano. Avisaremos quando chegar." sem opção de assinar. Abrindo `/ajustes/equipe` pelo link, "Adicionar profissional" mostra o mesmo aviso; cadastrar pelo REST é recusado (`PLAN_LIMIT:multiProfessional`). |
+| 3a | Novo agendamento: seção "Profissional" | ✅ "Bruno (você)", "QA Ana", "QA Bia". Com a QA Ana às 08:30 de 16/12, os horários 08:00 a 09:30 aparecem "ocupado" só para ela; para você e para a QA Bia continuam livres. |
+| 3b | Profissional com serviços limitados | ⚠️ Com Pedicure marcado, o chip da QA Bia mostra "Não faz este serviço", mas dá para agendar com ela. Ver BUG-031. |
+| 4a | Filtros da Agenda | ✅ Todas / Bruno (você) / QA Ana / QA Bia com o ponto da cor. Filtro na QA Ana: "1 atendimento · R$ 35,00", só o dela. Fica salvo ao recarregar a página. |
+| 4b | Em "Todas", mesmo horário | ✅ Dia e Semana: os dois atendimentos das 08:30 ficam lado a lado, cada um com o ponto da cor. Ver observação sobre o nome. |
+| 4c | Filtro numa profissional + "+" / toque no horário vazio | ✅ Os dois abrem o formulário com `pro=<id>` e a QA Ana já escolhida. |
+| 5 | Banco | ✅ 08:30 da titular e 08:30 da QA Ana no mesmo dia: aceito. 08:45 da QA Ana por cima do dela: recusado (`appointments_no_overlap_professional`). No formulário, o horário ocupado aparece como "ocupado". |
+| 6 | Editar agendamento | ✅ Trocar QA Ana → QA Bia salva (conferido no banco). Trocar para "você" num horário em que você já tem atendimento: o horário aparece "ocupado" e pede outro. Na série semanal de 4 sessões, trocar a profissional pergunta "Alterar apenas este / Alterar este e os próximos / Alterar todos da série"; "este e os próximos" mudou as 3 últimas e manteve a primeira. |
+| 7 | Tela do agendamento | ✅ Linha "Profissional · QA Ana". |
+| 8 | Série e offline | ✅ Série semanal de 4 sessões criada pelo app com a QA Ana: as 4 com ela. `extend_into_series` e `create_offline_appointment` (chamados direto) gravam a profissional; no app, o envio offline manda `professional_id` (conferido no código). Sem internet de verdade não dá para simular na web. |
+
+Limpeza: os 9 agendamentos de teste, as 2 profissionais e a cliente de teste apagados pelo REST; conferido no banco: nenhuma profissional, nenhum agendamento ou transação criados hoje, só a cliente que já existia. Na QA Estúdio nada foi gravado. Filtro da Agenda voltou para "Todas" e visão Dia.
+
+Observações (baixas):
+- Em "Todas", quando dois atendimentos curtos ficam lado a lado, cada cartão mostra só o ponto da cor, sem o nome de quem atende (o nome está só no texto de acessibilidade "com QA Ana"). No cartão sozinho, mais alto, o nome aparece.
+- No Novo agendamento, trocar de profissional limpa o horário escolhido mesmo quando ele continua livre para a nova profissional (é de propósito no código; só é um toque a mais).
+- O bloco "Deslocamento · 30 min" de um atendimento a domicílio ocupa a largura toda do dia, inclusive embaixo do cartão da outra profissional.
