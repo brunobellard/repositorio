@@ -75,7 +75,8 @@ function DragShell({
     <View
       style={[
         style,
-        { cursor: 'grab', userSelect: 'none' } as ViewStyle,
+        // Só no navegador: cursor e userSelect não estão em todas as versões do tipo ViewStyle
+        { cursor: 'grab', userSelect: 'none' } as unknown as ViewStyle,
         delta ? { transform: [{ translateY: (delta / 60) * HOUR_HEIGHT }], zIndex: 20, opacity: 0.9 } : null,
       ]}
       pointerEvents="box-none"
