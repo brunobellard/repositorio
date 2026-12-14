@@ -1873,3 +1873,13 @@ Web de produção (entry-c2acd71f), conta "Teste 2". Dado de teste: a cliente "Q
 | Regressão | ✅ `?filtro=retorno` abre "Para chamar de volta" marcado. C abre Nova cliente. A 1023 e a 375 px, Clientes tem o campo de busca próprio, os filtros quebrando linha e o botão redondo; C não abre nada. |
 
 Limpeza: apagada a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
+
+## /hoje no celular e abaixo de 1024 px (commit 6cb22a1) · 14/12/2026
+Web de produção (entry-4541896d), conta "Teste 2". Nenhum dado criado. Para o item 4, a sessão foi guardada no próprio navegador e devolvida no fim (sem senha).
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | 375 e 1023 px | ✅ Abrir /hoje pelo endereço leva direto para a Agenda (/). No primeiro instante aparece só a barra de abas, sem as colunas de Hoje. A 1023, com navegação interna para /hoje e um observador ligado na página, o texto "Atendimentos de hoje" não apareceu em nenhum momento. "Voltar" depois do redirecionamento leva à tela anterior (Clientes), sem vaivém entre /hoje e /. Isso resolve a observação da rodada de d8c08e4. |
+| 2 | 1024 e 1440 px | ✅ Hoje abre pelo endereço e pelo menu lateral, com as duas colunas ("Atendimentos de hoje" em x 256 e "Agora" em x 760, a 1024). |
+| 3 | Estreitar em Hoje | ✅ De 1440 para 900 px com Hoje aberta, a página vai para a Agenda. O console mostrou só "ResizeObserver loop completed with undelivered notifications", que aparece igual ao estreitar Clientes (é do redimensionamento, não do redirecionamento). |
+| 4 | Deslogado | ✅ /hoje leva ao login, a 1440 e a 375 px. |
