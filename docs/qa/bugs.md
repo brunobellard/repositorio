@@ -751,7 +751,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** o clique fixa a caixinha, e um segundo clique a fecha.
 **Obtido:** o primeiro clique já fecha a caixinha. O mouse em cima já marca o dia (`onHoverIn` → `setHover(i)`), e o clique alterna (`setHover(h => h === i ? null : i)`), então volta para nenhum. Com o mouse, não há como fixar; só no toque, que não tem "passar por cima", o clique fixa.
 **Correção sugerida:** guardar o dia fixado num estado separado (`pinned`), que o clique alterna; a caixinha mostra `pinned ?? hover`, e o `onHoverOut` não apaga o fixado.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 7b78d9e, 14/12/2026).
 
 ---
 
@@ -764,7 +764,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** a transação dessa cliente aparece.
 **Obtido:** "Nada encontrado com essa busca". A busca usa o mesmo texto curto da coluna Cliente ("Larissa O."), então só o primeiro nome ou a inicial acham. No teste, "Fin Fone" não achou nada e "qa f" achou.
 **Correção sugerida:** buscar pelo nome completo da cliente (passar à tabela uma função que devolve o nome inteiro para a busca, mantendo o curto só na coluna).
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 7b78d9e, 14/12/2026).
 
 ---
 
@@ -777,7 +777,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** o topo da lista continua legível (título, Exportar, Nova cliente, busca e filtros), e só a tabela rola para o lado.
 **Obtido:** a coluna da lista fica com cerca de 290 px. O título quebra no meio da palavra ("Client" / "es"), "3 cadastradas" quebra, a busca fica estreita com o texto cortado e os três filtros se empilham. A tabela rola para o lado como esperado (900 px de conteúdo em 290 px). Sem a ficha, a 1024 px, o filtro "Aniversariantes de dezembro" já cai para uma segunda linha, à direita.
 **Correção sugerida:** com a ficha aberta abaixo de ~1280 px, pôr a busca e os filtros em linhas próprias com a largura toda (ou esconder Exportar e Nova cliente atrás de um menu), e não deixar o título quebrar (`numberOfLines={1}`). Outra opção é a ficha cobrir a lista (como gaveta) nessa largura.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 7b78d9e, 14/12/2026).
 
 ---
 
@@ -1721,3 +1721,29 @@ Observação (baixa): a 1024 px o texto da busca da tabela aparece cortado ("Bus
 ✅ A 900 px, o Financeiro fica sem gráfico e sem a busca da tabela, com o botão "+ Despesa". A 375 px, o Financeiro tem a linha Exportar/Vender pacote e os cartões 2×2 (com a dica das taxas), e Clientes tem a busca, os filtros embaixo dela e o botão flutuante, como antes.
 
 Limpeza: apagados pelo REST os 3 atendimentos, os 6 lançamentos que restavam, a profissional temporária e as 2 clientes de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
+
+## Reteste do BUG-036, BUG-037 e BUG-038 (commit 7b78d9e) e vitrine do login (commit 7fc70b2) · 14/12/2026
+Web de produção (entry-8177ec19), conta "Teste 2". Dados de teste: a cliente "QA Larissa Sobrenometeste" com um atendimento concluído em 10/12 e a receita ligada a ele, mais 3 lançamentos em dezembro (04, 14 e 22/12).
+
+### Retestes
+| Bug | Resultado |
+|---|---|
+| BUG-036 | ✅ A 1440 px: o mouse mostra "Qui, 10/12"; o clique fixa, e a caixinha continua tirando o mouse e passando sobre o dia 22. Outro clique no dia 10 solta. Com o dia 10 fixo, clicar no dia 22 fixa "Ter, 22/12", que continua passando o mouse sobre o dia 4. Fechado. |
+| BUG-037 | ✅ "Sobrenometeste" e "qa larissa sobrenometeste" acham a linha; a coluna continua com o nome curto ("QA S."); "zzz" mostra "Nada encontrado com essa busca". O texto de exemplo "Cliente ou descrição" cabe a 1024 px (116 px de texto em 147 px). Fechado. |
+| BUG-038 | ✅ A 1024 px com a ficha: ela tem 380 px, "Clientes" numa linha só, a busca (328 px) em cima e os filtros embaixo ("Aniversariantes" passa para uma 2ª linha, inteiro), e a tabela rola para o lado (900 px em 370 px). A 1024 px sem a ficha: a busca em cima e os 3 filtros numa linha embaixo, sem cortar. A 1440 px sem a ficha: a busca (396 px) e os filtros na mesma linha. A 1440 px com a ficha: ela tem 460 px e a busca fica em cima dos filtros. Igual nas 3 abas. Fechado. |
+
+### Vitrine do login (deslogado)
+Para sair sem pedir senha, a sessão foi guardada no próprio navegador e devolvida no fim.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Painel | ✅ A 1366×768, o painel rosé ocupa a metade direita, com o conteúdo de 94 px até cerca de 680 px. A 1440×900, 160 px acima e 156 px abaixo. A 1366×520, o painel rola (668 px de conteúdo em 520 px). |
+| 2 | Cenas | ✅ Trocam a cada ~3,5 s (Agenda → Link online → Financeiro). Na Agenda aparece "Concluído • R$ 70" em verde. No Link online o cursor vai às 14:00 e aparece "Novo pedido pelo link!", inteiro, dentro do cartão. No Financeiro as barras crescem e o valor sobe de R$ 0,00 até R$ 345,00. No fim de cada cena o cursor vai até a próxima aba. |
+| 3 | Abas e barrinhas | ✅ Clicar em "Link online" abre essa cena. Clicar na 1ª barrinha volta para a Agenda, e a troca seguinte vem ~3,4 s depois (a contagem recomeça). |
+| 4 | Larguras | ✅ A 1024 px a vitrine aparece; a 1023 e a 768 px fica só o cartão de 440 px centralizado. A 375 px o login continua como antes. |
+| 5 | Erros de temporizador | ✅ Sem erros nem avisos. Encolher a janela para 900 px no meio de uma cena desmonta a vitrine, e nada apareceu no console em 9 s. Depois de devolver a sessão, o app abriu sem erros novos. A limpeza do código cancela os temporizadores e para as animações. Não foi feito um login de verdade (sem senha em produção). |
+| 6 | Reduzir movimento | ⏳ Não testado: o navegador embutido não simula essa opção. Pelo código, a vitrine fica sem cursor, mostra a cena pronta e troca a cada 7 s (`SCENE_MS * 2`). |
+
+Observação (baixa): as barrinhas de baixo não têm nome para leitores de tela; como o painel todo é decorativo (`aria-hidden`), não afeta quem usa leitor de tela.
+
+Limpeza: apagados pelo REST os 4 lançamentos, o atendimento e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
