@@ -233,14 +233,19 @@ export default function ClientesScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Limpar busca por ${query.trim()}`}
-          onPress={() => setQuery('')}
+          onPress={() => {
+            setQuery('');
+            // Tira o termo do endereço também: buscar o mesmo termo de novo volta a filtrar (BUG-039)
+            router.setParams({ q: undefined });
+          }}
           className="mb-2 mr-2 flex-row items-center rounded-full border border-primary bg-primary-soft px-3 py-1.5">
           <Ionicons name="search" size={13} color={colors.primaryDark} />
           <Text className="ml-1.5 text-[13px] font-semibold text-primary-dark">{`"${query.trim()}"`}</Text>
           <Ionicons name="close" size={14} color={colors.primaryDark} style={{ marginLeft: 6 }} />
         </Pressable>
       ) : null}
-      {chips}
+      {/* Ocupa só o espaço que sobra na linha: com a ficha aberta (lista estreita) os filtros descem (BUG-040) */}
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>{chips}</View>
     </View>
   ) : (
     <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
