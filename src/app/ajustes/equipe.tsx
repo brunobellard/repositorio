@@ -23,6 +23,8 @@ export default function EquipeScreen() {
 
   if (loading) return <ListSkeleton rows={4} />;
 
+  const add = () => requireFeature(canTeam, 'multiProfessional') && router.push('/ajustes/profissional');
+
   const upcoming = (p: Professional) =>
     appointments.filter(
       (a) => a.professionalId === p.id && a.status !== 'cancelado' && a.status !== 'concluido' && new Date(a.startsAt) > new Date(),
@@ -54,11 +56,24 @@ export default function EquipeScreen() {
 
   return (
     <View className="flex-1 bg-bg">
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }}>
-        <Text className="mb-4 text-[13px] leading-5 text-muted">
-          Cadastre quem atende no estúdio. Ao agendar, você escolhe a profissional, e a Agenda mostra os horários de
-          cada uma. Duas profissionais podem atender no mesmo horário.
-        </Text>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: desktop ? 32 : 120 }}>
+        <View className="mb-4 flex-row items-start gap-4">
+          <Text className="flex-1 text-[13px] leading-5 text-muted">
+            Cadastre quem atende no estúdio. Ao agendar, você escolhe a profissional, e a Agenda mostra os horários de
+            cada uma. Duas profissionais podem atender no mesmo horário.
+          </Text>
+          {/* Computador: botão compacto no topo, à direita (no celular fica o rodapé fixo) */}
+          {desktop ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Adicionar profissional"
+              onPress={add}
+              className="flex-row items-center rounded-full bg-primary px-3 py-1.5 active:opacity-80">
+              <Ionicons name="add" size={15} color={colors.onPrimary} />
+              <Text className="ml-1 text-[13px] font-semibold text-on-primary">Adicionar profissional</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
         <View className="overflow-hidden rounded-card border border-line bg-surface">
           <View className="flex-row items-center px-4 py-3">
@@ -120,15 +135,13 @@ export default function EquipeScreen() {
         {/* Computador: a semana de todo mundo numa grade */}
         {desktop && professionals.some((p) => p.isActive) ? <TeamHoursGrid /> : null}
       </ScrollView>
-      <View
-        className="absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-5 pt-3"
-        style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
-        <Button
-          title="Adicionar profissional"
-          icon="add"
-          onPress={() => requireFeature(canTeam, 'multiProfessional') && router.push('/ajustes/profissional')}
-        />
-      </View>
+      {desktop ? null : (
+        <View
+          className="absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-5 pt-3"
+          style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
+          <Button title="Adicionar profissional" icon="add" onPress={add} />
+        </View>
+      )}
     </View>
   );
 }

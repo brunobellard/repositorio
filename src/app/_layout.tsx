@@ -81,6 +81,9 @@ const DESKTOP_STACK_OPTIONS = {
   contentStyle: { width: '100%', maxWidth: 960, alignSelf: 'center' },
 } as const;
 
+/** Computador: as telas principais (Hoje, Agenda, Clientes, Financeiro, Ajustes) até 1280 px, centralizadas */
+const DESKTOP_TABS_CONTENT = { width: '100%', maxWidth: 1280, alignSelf: 'center' } as const;
+
 /** Depois deste tempo carregando, avisa que a conexão está lenta (a carga tem prazo e termina sozinha) */
 const SLOW_LOADING_MS = 8_000;
 
@@ -222,7 +225,7 @@ function AppStack() {
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={loggedIn && !needsOnboarding} redirectTo={home}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: {} }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: desktopShell ? DESKTOP_TABS_CONTENT : {} }} />
         <Stack.Screen name="agendamento/novo" options={{ presentation: 'modal', title: 'Novo agendamento' }} />
         <Stack.Screen name="agendamento/[id]" options={{ presentation: 'modal', title: 'Agendamento' }} />
         <Stack.Screen name="bloqueio/novo" options={{ presentation: 'modal', title: 'Bloquear horário' }} />

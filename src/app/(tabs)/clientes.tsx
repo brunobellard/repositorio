@@ -128,6 +128,22 @@ export default function ClientesScreen() {
   const open = (id: string) =>
     desktop ? setSelectedId(id) : router.push({ pathname: '/clientes/[id]', params: { id } });
   const showFile = desktop && !!selectedId && clients.some((c) => c.id === selectedId);
+  // Computador: "+ Nova cliente" no topo, ao lado de Exportar (no celular continua o botão flutuante)
+  const titleActions = desktop ? (
+    <View className="flex-row items-center gap-2">
+      {exportButton}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Nova cliente"
+        onPress={() => router.push('/clientes/nova')}
+        className="flex-row items-center rounded-full bg-primary px-3 py-1.5 active:opacity-80">
+        <Ionicons name="add" size={15} color={colors.onPrimary} />
+        <Text className="ml-1 text-[13px] font-semibold text-on-primary">Nova cliente</Text>
+      </Pressable>
+    </View>
+  ) : (
+    exportButton
+  );
   useEffect(() => {
     if (!showFile || typeof document === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
@@ -221,7 +237,7 @@ export default function ClientesScreen() {
     const list = recall.filter((r) => matches(r.client));
     return withFile(
       <Screen>
-        <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={exportButton} />
+        <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={titleActions} />
         <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
         <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
         <FlatList
@@ -269,7 +285,7 @@ export default function ClientesScreen() {
     const list = birthdays.filter((b) => matches(b.client));
     return withFile(
       <Screen>
-        <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={exportButton} />
+        <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={titleActions} />
         <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
         <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
         <FlatList
@@ -313,7 +329,7 @@ export default function ClientesScreen() {
   const list = clients.filter(matches).sort((a, b) => a.name.localeCompare(b.name));
   return withFile(
     <Screen>
-      <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={exportButton} />
+      <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={titleActions} />
       <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
       <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
       {desktop ? (
@@ -369,7 +385,7 @@ export default function ClientesScreen() {
       />
       )}
       {/* Nova cliente: sempre à mão, como o "+" da Agenda */}
-      <Fab label="Nova cliente" onPress={() => router.push('/clientes/nova')} />
+      {desktop ? null : <Fab label="Nova cliente" onPress={() => router.push('/clientes/nova')} />}
     </Screen>
   );
 }

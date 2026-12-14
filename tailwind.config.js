@@ -11,7 +11,8 @@ module.exports = {
         bg: '#FAF8F6',
         surface: '#FFFFFF',
         ink: '#2A2326',
-        muted: '#6F6569',
+        // Texto secundário: variável CSS (mais escura no computador, ver ThemeProvider)
+        muted: 'rgb(var(--color-muted) / <alpha-value>)',
         line: '#EFE9E7',
         // Cor do tema (Ajustes > Aparência e cores): variáveis CSS definidas no ThemeProvider
         primary: {

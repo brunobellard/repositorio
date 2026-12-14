@@ -227,21 +227,24 @@ export default function AjustesScreen() {
             detail={`${services.filter((s) => s.active).length} ativos`}
             href="/ajustes/servicos"
           />
-          <Row
-            icon="people-outline"
-            label="Equipe"
-            detail={
-              activeTeam
-                ? `${activeTeam + 1} profissionais`
-                : access.has('multiProfessional')
-                  ? 'Cadastrar'
-                  : 'Empresarial'
-            }
-            onPress={() =>
-              (professionals.length > 0 || requireFeature(access.has('multiProfessional'), 'multiProfessional')) &&
-              router.push('/ajustes/equipe')
-            }
-          />
+          {/* No computador, quem tem equipe já acessa pelo menu lateral; sem o plano, a linha continua (leva ao Empresarial) */}
+          {desktop && (access.has('multiProfessional') || professionals.length > 0) ? null : (
+            <Row
+              icon="people-outline"
+              label="Equipe"
+              detail={
+                activeTeam
+                  ? `${activeTeam + 1} profissionais`
+                  : access.has('multiProfessional')
+                    ? 'Cadastrar'
+                    : 'Empresarial'
+              }
+              onPress={() =>
+                (professionals.length > 0 || requireFeature(access.has('multiProfessional'), 'multiProfessional')) &&
+                router.push('/ajustes/equipe')
+              }
+            />
+          )}
           <Row
             icon="time-outline"
             label="Horário de funcionamento"

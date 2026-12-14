@@ -8,6 +8,7 @@ import { Platform, View } from 'react-native';
 import { planRank, type PlanTier } from '@/constants/plans';
 import { useAuth } from '@/data/auth';
 import { useStore } from '@/data/store';
+import { useDesktop } from '@/hooks/useDesktop';
 import { effectivePlan } from '@/hooks/usePlanAccess';
 import { THEME_CACHE_KEY } from '@/lib/theme-cache';
 import { applyThemeColors } from '@/theme/colors';
@@ -62,6 +63,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     session && profile.id && !loading ? allowedThemeColor(profile.themeColor, effectivePlan(profile)) : null;
   const color = (session ? (fromProfile ?? cached) : null) ?? DEFAULT_THEME_COLOR;
   const theme = useMemo(() => deriveTheme(color), [color]);
+  // Computador: texto secundário mais escuro (#57534E), mais fácil de ler em tela grande; celular fica igual
+  const desktop = useDesktop();
+  const cssVars = useMemo(
+    () => ({ ...themeVars(theme), '--color-muted': desktop ? '87 83 78' : '111 101 105' }),
+    [theme, desktop],
+  );
   // Ícones e estilos que usam colors.primary (src/theme/colors.ts)
   applyThemeColors(theme);
 
@@ -73,8 +80,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // No navegador, janelas (Modal) ficam fora desta árvore: as variáveis vão também no <html>
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    for (const [k, v] of Object.entries(themeVars(theme))) document.documentElement.style.setProperty(k, v);
-  }, [theme]);
+    for (const [k, v] of Object.entries(cssVars)) document.documentElement.style.setProperty(k, v);
+  }, [cssVars]);
 
   const value = useMemo<Theme>(
     () => ({
@@ -92,7 +99,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <ThemeContext.Provider value={value}>
       {/* key: trocar a cor redesenha o app inteiro com o novo tema */}
-      <View key={theme.primary} style={[{ flex: 1 }, vars(themeVars(theme))]}>
+      <View key={theme.primary} style={[{ flex: 1 }, vars(cssVars)]}>
         {children}
       </View>
     </ThemeContext.Provider>

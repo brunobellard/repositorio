@@ -8,4 +8,6 @@
   --color-primary-dark: 150 103 118;
   --color-primary-soft: 246 238 240;
   --color-on-primary: 255 255 255;
+  /* Texto secundário (#6F6569); no computador o ThemeProvider troca por #57534E, mais legível */
+  --color-muted: 111 101 105;
 }
