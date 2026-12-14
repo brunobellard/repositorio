@@ -26,9 +26,12 @@ interface Props {
   counts: Map<string, number>;
   /** dias inteiros bloqueados, chave = toDateString() */
   blockedDays: Set<string>;
+  /** Computador: no mês, mostra também "2 atend." em cada dia */
+  showCounts?: boolean;
 }
 
-export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts, blockedDays }: Props) {
+export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts, blockedDays, showCounts }: Props) {
+  const withCounts = !!showCounts && mode === 'mes';
   const today = startOfDay(new Date());
   const days = mode === 'mes' ? monthGrid(selected) : weekDays(selected);
   const first = days[0];
@@ -110,7 +113,7 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
             <Pressable accessibilityRole="button" accessibilityLabel={d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} accessibilityState={{ selected: !!isSel }}
               key={key}
               onPress={() => onSelect(d)}
-              className="flex-1 items-center py-1">
+              className={`flex-1 items-center ${withCounts ? 'rounded-xl py-1.5 hover:bg-bg' : 'py-1'}`}>
               <View
                 className={`h-9 w-9 items-center justify-center rounded-full ${
                   isSel ? 'bg-primary' : isToday ? 'bg-primary-soft' : ''
@@ -139,6 +142,11 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
                   />
                 ))}
               </View>
+              {withCounts ? (
+                <Text numberOfLines={1} className="h-4 text-[11px] leading-4 text-muted">
+                  {count && !outside ? `${count} atend.` : ''}
+                </Text>
+              ) : null}
             </Pressable>
           );
         })}

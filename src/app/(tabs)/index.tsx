@@ -10,6 +10,7 @@ import { WeekGrid } from '@/components/agenda/week-grid';
 import { AgendaSkeleton } from '@/components/skeleton';
 import { EmptyState, Fab, Screen, ScreenTitle } from '@/components/ui';
 import { AppointmentPanel } from '@/components/desktop/appointment-panel';
+import { DayList, DaySummary } from '@/components/desktop/day-side';
 import { type TeamColumn, TeamDay } from '@/components/desktop/team-day';
 import { useDesktop } from '@/hooks/useDesktop';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
@@ -122,7 +123,11 @@ export default function AgendaScreen() {
   // Chegou uma data nova pela URL: ajusta o dia (atualização durante a renderização, sem efeito extra)
   if (pick.param !== dateParam) setPick({ param: dateParam, day: dayFromParam(dateParam) });
   const selected = pick.param !== dateParam ? dayFromParam(dateParam) : pick.day;
-  const setSelected = (day: Date) => setPick({ param: dateParam, day });
+  // Trocar de dia fecha o atendimento aberto no painel (a coluna volta ao resumo do novo dia)
+  const setSelected = (day: Date) => {
+    setPick({ param: dateParam, day });
+    setPanelId(null);
+  };
   const [mode, setModeState] = useState<CalendarMode>('semana');
   useEffect(() => {
     AsyncStorage.getItem(MODE_KEY)
@@ -307,6 +312,20 @@ export default function AgendaScreen() {
     );
   }
 
+  // Computador, Dia e Mês: coluna da direita fixa (resumo/lista do dia ou o atendimento escolhido)
+  const sideMode = desktop && mode !== 'grade';
+  const newOnDay = () =>
+    router.push({ pathname: '/agendamento/novo', params: { date: selected.toISOString(), ...proParam } });
+  const blockOnDay = () =>
+    router.push({
+      pathname: '/bloqueio/novo',
+      params: {
+        date: selected.toISOString(),
+        // Agenda filtrada numa pessoa: o bloqueio já vem para ela
+        ...(hasTeam && teamFilter !== 'all' ? { para: teamFilter || 'owner' } : {}),
+      },
+    });
+
   function onPressBlock(b: ScheduleBlock) {
     confirmAction('Remover bloqueio?', `${b.reason ?? 'Bloqueio'} será liberado na agenda.`, () =>
       removeBlock(b.id), 'Remover',
@@ -334,8 +353,8 @@ export default function AgendaScreen() {
         <AgendaSkeleton />
       ) : (
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 110 }}
+        style={{ flex: sideMode ? 65 : 1 }}
+        contentContainerStyle={{ paddingBottom: desktop ? 32 : 110 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}>
         <OnlineRequestsBanner />
@@ -349,6 +368,7 @@ export default function AgendaScreen() {
           onSelect={(d) => setSelected(startOfDay(d))}
           counts={counts}
           blockedDays={blockedDays}
+          showCounts={desktop}
         />
 
         {hasTeam ? (
@@ -402,9 +422,10 @@ export default function AgendaScreen() {
                 setMode('semana');
               }}
               professionalOf={professionalOf}
+              large={desktop}
             />
           </>
-        ) : (
+        ) : desktop && mode === 'mes' ? null : (
         <>
         <View className="mx-5 mb-1 mt-5 flex-row items-center justify-between">
           <View>
@@ -510,13 +531,52 @@ export default function AgendaScreen() {
           professionalOf={professionalOf}
           selectedId={panelId ?? undefined}
           onDragAppointment={desktop ? onDragAppointment : undefined}
+          hatchBreaks={desktop}
         />
         )}
         </>
         )}
       </ScrollView>
       )}
-      {desktop && panelId ? <AppointmentPanel id={panelId} onClose={() => setPanelId(null)} /> : null}
+      {sideMode && !loading ? (
+        <View style={{ flex: 35, minWidth: 320, maxWidth: 460 }} className="pb-4 pr-4">
+          {panelId ? (
+            <AppointmentPanel fill id={panelId} onClose={() => setPanelId(null)} />
+          ) : mode === 'mes' ? (
+            <DayList
+              day={selected}
+              appointments={active}
+              expected={expected}
+              clientsById={clientsById}
+              professionalOf={professionalOf}
+              onOpen={openAppointment}
+              onNew={newOnDay}
+              onBlock={blockOnDay}
+            />
+          ) : (
+            <DaySummary
+              day={selected}
+              appointments={active}
+              expected={expected}
+              hours={dayHours}
+              blocks={dayBlocks}
+              freeNote={
+                dayOff
+                  ? `${dayOff.reason ?? 'Folga'}: sem horários livres.`
+                  : !dayHours.isOpen
+                    ? 'Dia fora do expediente.'
+                    : teamColumns
+                      ? 'Escolha uma profissional acima para ver os horários livres dela.'
+                      : undefined
+              }
+              onNew={newOnDay}
+              onBlock={blockOnDay}
+            />
+          )}
+        </View>
+      ) : desktop && panelId ? (
+        <AppointmentPanel id={panelId} onClose={() => setPanelId(null)} />
+      ) : null}
       </View>
 
       {/* Computador: "Novo agendamento" fica na barra de cima */}

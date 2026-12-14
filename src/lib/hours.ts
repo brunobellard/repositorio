@@ -111,3 +111,43 @@ export function describeAppointments(list: Appointment[], clients: Client[]): st
   if (list.length > 5) lines.push(`…e mais ${list.length - 5}`);
   return lines.join('\n');
 }
+
+/**
+ * Horários livres de um dia (minutos desde a meia-noite): expediente menos atendimentos e bloqueios.
+ * Hoje, o que já passou não conta. Sobras menores que `minMinutes` ficam de fora.
+ */
+export function freeRanges(
+  day: Date,
+  hours: BusinessHours,
+  appointments: Appointment[],
+  blocks: ScheduleBlock[],
+  now = new Date(),
+  minMinutes = 30,
+): [number, number][] {
+  const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const dayEnd = dayStart + 86_400_000;
+  const toMin = (iso: string) => Math.max(0, Math.min(24 * 60, (new Date(iso).getTime() - dayStart) / 60_000));
+  // Hoje: começa no próximo múltiplo de 15 minutos depois de agora
+  const nowMs = now.getTime();
+  const floor = nowMs >= dayEnd ? 24 * 60 : nowMs > dayStart ? Math.ceil((nowMs - dayStart) / 60_000 / 15) * 15 : 0;
+  const busy: [number, number][] = [
+    ...appointments
+      .filter((a) => a.status !== 'cancelado' && new Date(a.startsAt).getTime() < dayEnd && new Date(a.endsAt).getTime() > dayStart)
+      .map((a) => [toMin(a.startsAt), toMin(a.endsAt)] as [number, number]),
+    ...blocks
+      .filter((b) => new Date(b.startsAt).getTime() < dayEnd && new Date(b.endsAt).getTime() > dayStart)
+      .map((b) => [toMin(b.startsAt), toMin(b.endsAt)] as [number, number]),
+  ].sort((x, y) => x[0] - y[0]);
+  const out: [number, number][] = [];
+  for (const [rs, re] of workRanges(hours)) {
+    let cursor = Math.max(rs, floor);
+    for (const [bs, be] of busy) {
+      if (be <= cursor || bs >= re) continue;
+      if (bs > cursor) out.push([cursor, Math.min(bs, re)]);
+      cursor = Math.max(cursor, be);
+      if (cursor >= re) break;
+    }
+    if (cursor < re) out.push([cursor, re]);
+  }
+  return out.filter(([s, e]) => e - s >= minMinutes);
+}

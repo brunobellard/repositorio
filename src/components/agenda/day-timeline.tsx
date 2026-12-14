@@ -121,7 +121,16 @@ interface Props {
   selectedId?: string;
   /** Computador: arrastou o cartão e soltou (minutos a mover, múltiplo de 15) */
   onDragAppointment?: (a: Appointment, deltaMinutes: number) => void;
+  /** Computador: pausa com hachura e rótulos de "Pausa"/"Fechado" mais legíveis */
+  hatchBreaks?: boolean;
 }
+
+/** Listras diagonais suaves na pausa (só no navegador: o estilo vai direto no elemento) */
+const HATCH = 'repeating-linear-gradient(135deg, rgba(150, 103, 118, 0.10) 0 6px, transparent 6px 12px)';
+const hatchRef = (el: unknown) => {
+  const node = el as { style?: { backgroundImage?: string } } | null;
+  if (node?.style) node.style.backgroundImage = HATCH;
+};
 
 /** Distribui itens sobrepostos lado a lado. */
 export function layoutColumns<T extends { startsAt: string; endsAt: string }>(items: T[]) {
@@ -166,6 +175,7 @@ export function DayTimeline({
   flush,
   selectedId,
   onDragAppointment,
+  hatchBreaks,
 }: Props) {
   const justDragged = useRef(false);
   const LABEL_WIDTH = hideLabels ? 0 : LABEL_COLUMN;
@@ -245,11 +255,12 @@ export function DayTimeline({
       {unavailable.map((u) => (
         <View
           key={u.from}
+          ref={hatchBreaks && u.label === 'Pausa' ? hatchRef : undefined}
           pointerEvents="none"
           style={{ position: 'absolute', top: y(u.from), height: y(u.to) - y(u.from), left: LABEL_WIDTH, right: 0, backgroundColor: 'rgba(241, 236, 234, 0.7)' }}
           className="justify-start px-3 pt-1.5">
           {y(u.to) - y(u.from) >= 24 ? (
-            <Text className="text-[11px] font-medium uppercase tracking-wider text-muted/70">{u.label}</Text>
+            <Text className={`text-[11px] font-medium uppercase tracking-wider ${hatchBreaks ? 'text-muted' : 'text-muted/70'}`}>{u.label}</Text>
           ) : null}
         </View>
       ))}

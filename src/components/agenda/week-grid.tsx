@@ -6,8 +6,8 @@ import { hoursForDay, timeOffOn, weekRange, workRanges } from '@/lib/hours';
 import { colors, statusInfo } from '@/theme/colors';
 import type { Appointment, BusinessHours, Client, ScheduleBlock } from '@/types';
 
-const HOUR_HEIGHT = 52;
-const LABEL_WIDTH = 30;
+// Celular: compacto. Computador (large): horas mais altas e cartões com mais texto
+const SIZES = { small: { hour: 52, label: 30 }, large: { hour: 64, label: 44 } };
 const OFF_BG = 'rgba(241, 236, 234, 0.75)';
 
 interface Props {
@@ -25,6 +25,15 @@ interface Props {
   onPressDay: (day: Date) => void;
   /** Equipe: cor de quem atende (sem equipe, não mostra) */
   professionalOf?: (a: Appointment) => { name: string; color: string } | undefined;
+  /** Computador: linhas de hora mais altas, cartões com borda de 4 px, hora + nome e o serviço */
+  large?: boolean;
+}
+
+/** Cores do cartão no computador: concluído em verde, confirmado no tom do tema, pendente em âmbar */
+function cardColors(status: Appointment['status']) {
+  if (status === 'concluido') return { bg: statusInfo.confirmado.bg, border: statusInfo.confirmado.color };
+  if (status === 'confirmado') return { bg: colors.primarySoft, border: colors.primary };
+  return { bg: statusInfo[status].bg, border: statusInfo[status].color };
 }
 
 const hh = (m: number) => String(Math.floor(m / 60)).padStart(2, '0');
@@ -42,7 +51,9 @@ export function WeekGrid({
   onPressSlot,
   onPressDay,
   professionalOf,
+  large,
 }: Props) {
+  const { hour: HOUR_HEIGHT, label: LABEL_WIDTH } = SIZES[large ? 'large' : 'small'];
   const days = weekDays(selected);
   const today = startOfDay(new Date());
   const now = new Date();
@@ -90,7 +101,7 @@ export function WeekGrid({
               accessibilityLabel={`${day.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${appts.length} ${appts.length === 1 ? 'atendimento' : 'atendimentos'}. Abrir o dia`}
               onPress={() => onPressDay(day)}
               className="flex-1 items-center pb-1.5">
-              <Text className={`text-[11px] font-medium ${isToday ? 'text-primary-dark' : 'text-muted'}`}>
+              <Text className={`${large ? 'text-[12px]' : 'text-[11px]'} font-medium ${isToday ? 'text-primary-dark' : 'text-muted'}`}>
                 {WEEKDAYS_SHORT[day.getDay()]}
               </Text>
               <View
@@ -117,7 +128,7 @@ export function WeekGrid({
             pointerEvents="none"
             style={{ position: 'absolute', top: y(m), left: 0, right: 0 }}
             className="flex-row">
-            <Text style={{ width: LABEL_WIDTH }} className="-mt-1.5 text-[10px] text-muted">
+            <Text style={{ width: LABEL_WIDTH }} className={`-mt-1.5 ${large ? 'pr-2 text-right text-[12px]' : 'text-[10px]'} text-muted`}>
               {m === startMin ? '' : hh(m)}
             </Text>
             <View className="h-px flex-1 bg-line/70" />
@@ -201,8 +212,8 @@ export function WeekGrid({
                     pointerEvents="none"
                     style={{ position: 'absolute', top: y(minutesOfDay(now)) - 1, left: 0, right: 0 }}
                     className="flex-row items-center">
-                    <View className="-ml-1 h-2 w-2 rounded-full bg-primary" />
-                    <View className="h-[1.5px] flex-1 bg-primary" />
+                    <View className={`rounded-full bg-primary ${large ? '-ml-[5px] h-2.5 w-2.5' : '-ml-1 h-2 w-2'}`} />
+                    <View className={`flex-1 bg-primary ${large ? 'h-[2px]' : 'h-[1.5px]'}`} />
                   </View>
                 ) : null}
 
@@ -228,46 +239,65 @@ export function WeekGrid({
                         paddingHorizontal: 1,
                       }}
                       className="active:opacity-70">
-                      <View
-                        style={{ flex: 1, backgroundColor: st.bg, borderLeftColor: st.color }}
-                        className="overflow-hidden rounded-md border-l-[3px] px-[3px] py-0.5">
-                        <View className="flex-row items-center">
-                          {pro ? <View className="mr-0.5 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pro.color }} /> : null}
-                          <Text numberOfLines={1} ellipsizeMode="clip" style={{ color: colors.ink, flexShrink: 1 }} className="text-[10px] font-semibold leading-[13px]">
-                            {firstName(client?.name)}
-                          </Text>
+                      {large ? (
+                        // Computador: borda de 4 px, "09:00 Camila" em negrito e o serviço embaixo
+                        <View
+                          style={{ flex: 1, backgroundColor: cardColors(a.status).bg, borderLeftColor: cardColors(a.status).border }}
+                          className="overflow-hidden rounded-md border-l-4 px-1.5 py-1">
+                          <View className="flex-row items-center">
+                            {pro ? <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: pro.color }} /> : null}
+                            <Text numberOfLines={1} style={{ color: colors.ink, flexShrink: 1 }} className="text-[12px] font-bold leading-4">
+                              {formatTime(a.startsAt)} {firstName(client?.name)}
+                            </Text>
+                          </View>
+                          {h >= 34 ? (
+                            <Text numberOfLines={Math.max(1, Math.floor((h - 22) / 15))} className="text-[11px] leading-[15px] text-muted">
+                              {a.services.map((x) => x.name).join(' + ')}
+                            </Text>
+                          ) : null}
                         </View>
-                        {lines > 1 ? (
-                          <Text numberOfLines={1} ellipsizeMode="clip" className="text-[10px] leading-[13px] text-muted">
-                            {formatTime(a.startsAt)}
-                          </Text>
-                        ) : null}
-                        {/* Um serviço por linha, cortado com "…": em coluna estreita, quebrar em várias
-                            linhas partia a palavra no meio ("Coloraç / ão"). Se não couberem todos,
-                            a última linha leva "+N" com quantos ficaram de fora. */}
-                        {lines > 2
-                          ? a.services.slice(0, lines - 2).map((s, i, shown) => {
-                              const hidden = i === shown.length - 1 ? a.services.length - shown.length : 0;
-                              return (
-                                <View key={`${s.serviceId}-${i}`} className="flex-row">
-                                  <Text
-                                    numberOfLines={1}
-                                    ellipsizeMode="tail"
-                                    style={{ flexShrink: 1, minWidth: 0 }}
-                                    className="text-[10px] leading-[13px] text-muted">
-                                    {i > 0 ? '+ ' : ''}
-                                    {s.name}
-                                  </Text>
-                                  {hidden > 0 ? (
-                                    <Text numberOfLines={1} style={{ flexShrink: 0 }} className="ml-0.5 text-[10px] font-semibold leading-[13px] text-muted">
-                                      +{hidden}
+                      ) : (
+                        <View
+                          style={{ flex: 1, backgroundColor: st.bg, borderLeftColor: st.color }}
+                          className="overflow-hidden rounded-md border-l-[3px] px-[3px] py-0.5">
+                          <View className="flex-row items-center">
+                            {pro ? <View className="mr-0.5 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pro.color }} /> : null}
+                            <Text numberOfLines={1} ellipsizeMode="clip" style={{ color: colors.ink, flexShrink: 1 }} className="text-[10px] font-semibold leading-[13px]">
+                              {firstName(client?.name)}
+                            </Text>
+                          </View>
+                          {lines > 1 ? (
+                            <Text numberOfLines={1} ellipsizeMode="clip" className="text-[10px] leading-[13px] text-muted">
+                              {formatTime(a.startsAt)}
+                            </Text>
+                          ) : null}
+                          {/* Um serviço por linha, cortado com "…": em coluna estreita, quebrar em várias
+                              linhas partia a palavra no meio ("Coloraç / ão"). Se não couberem todos,
+                              a última linha leva "+N" com quantos ficaram de fora. */}
+                          {lines > 2
+                            ? a.services.slice(0, lines - 2).map((s, i, shown) => {
+                                const hidden = i === shown.length - 1 ? a.services.length - shown.length : 0;
+                                return (
+                                  <View key={`${s.serviceId}-${i}`} className="flex-row">
+                                    <Text
+                                      numberOfLines={1}
+                                      ellipsizeMode="tail"
+                                      style={{ flexShrink: 1, minWidth: 0 }}
+                                      className="text-[10px] leading-[13px] text-muted">
+                                      {i > 0 ? '+ ' : ''}
+                                      {s.name}
                                     </Text>
-                                  ) : null}
-                                </View>
-                              );
-                            })
-                          : null}
-                      </View>
+                                    {hidden > 0 ? (
+                                      <Text numberOfLines={1} style={{ flexShrink: 0 }} className="ml-0.5 text-[10px] font-semibold leading-[13px] text-muted">
+                                        +{hidden}
+                                      </Text>
+                                    ) : null}
+                                  </View>
+                                );
+                              })
+                            : null}
+                        </View>
+                      )}
                     </Pressable>
                   );
                 })}
@@ -278,7 +308,7 @@ export function WeekGrid({
 
         {/* Hora em que a grade termina */}
         <View pointerEvents="none" style={{ position: 'absolute', top: y(endMin), left: 0, right: 0 }} className="flex-row">
-          <Text style={{ width: LABEL_WIDTH }} className="-mt-1.5 text-[10px] text-muted">
+          <Text style={{ width: LABEL_WIDTH }} className={`-mt-1.5 ${large ? 'pr-2 text-right text-[12px]' : 'text-[10px]'} text-muted`}>
             {hh(endMin)}
           </Text>
           <View className="h-px flex-1 bg-line/70" />

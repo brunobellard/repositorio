@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
@@ -39,8 +39,17 @@ const METHODS: PaymentMethod[] = ['pix', 'credito', 'debito', 'dinheiro'];
 /** Chamado só no toque (fora da renderização): o horário ainda não chegou? */
 const notStartedYet = (start: Date) => start.getTime() > Date.now();
 
+/** Roda uma ação uma vez, ao aparecer (?acao= vindo do painel da Agenda no computador). */
+function RunOnce({ run }: { run: () => void }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao montar
+  useEffect(() => run(), []);
+  return null;
+}
+
 export default function AgendamentoDetalhe() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, acao } = useLocalSearchParams<{ id: string; acao?: string }>();
+  // ?acao=concluir|cancelar: o painel da Agenda (computador) abre direto no fluxo de concluir ou de cancelar
+  const [acaoDone, setAcaoDone] = useState(false);
   const {
     appointments,
     clients,
@@ -676,6 +685,16 @@ export default function AgendamentoDetalhe() {
           <Button title="Enviar por e-mail" icon="mail-outline" variant="secondary" onPress={email} />
         ) : null}
       </View>
+
+      {!acaoDone && editable && (acao === 'concluir' || acao === 'cancelar') ? (
+        <RunOnce
+          run={() => {
+            setAcaoDone(true);
+            if (acao === 'concluir') onStatus('concluido');
+            else askCancel();
+          }}
+        />
+      ) : null}
 
       {appt.status !== 'cancelado' ? (
         <Pressable
