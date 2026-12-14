@@ -715,6 +715,33 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-034 · Média · "Horários livres" do resumo do dia ignoram o deslocamento do atendimento em domicílio
+**Onde:** Computador, Agenda > Dia, painel "Resumo do dia" (chips e "Copiar horários livres") (commit 36851ab)
+**Passos:**
+1. Estúdio só em domicílio, com deslocamento de 30 min.
+2. Ter um atendimento Manicure (45 min) às 09:00 e um Nail art (10 min) às 16:00.
+3. Abrir o dia na Agenda (visão Dia, 1440 px) e ver os horários livres.
+
+**Esperado:** o horário livre começa quando termina o deslocamento (10:15 e 16:40), como na linha do dia, que mostra o bloco "Deslocamento · 30 min".
+**Obtido:** os chips mostram "09:45–10:30" e "16:10–18:00", e o texto copiado para a cliente traz esses horários. Ao tentar agendar às 09:50, 14:50 ou 16:15 (dentro desses intervalos), o banco recusa por choque de horário (`appointments_no_overlap_professional`). A cliente pode pedir um horário que o app não aceita. `freeRanges` (src/lib/hours.ts) usa o fim do atendimento (`endsAt`) em vez do fim do deslocamento (`busyUntil`).
+**Correção sugerida:** em `freeRanges`, usar `busyUntil ?? endsAt` como fim do período ocupado. Se possível, descontar também o deslocamento do novo atendimento no fim de cada intervalo, ou avisar no texto copiado que os horários incluem o deslocamento.
+**Status:** aberto.
+
+---
+
+## BUG-035 · Baixa · Com equipe e "Todas", a pausa da visão Dia fica sem listras
+**Onde:** Computador, Agenda > Dia, estúdio com profissionais e filtro "Todas" (colunas por profissional) (commit 36851ab)
+**Passos:**
+1. Ter pelo menos uma profissional ativa.
+2. Abrir a Agenda > Dia a 1440 px com "Todas" escolhido.
+
+**Esperado:** a pausa com listras diagonais suaves e o rótulo "Pausa" mais escuro, como no resto do computador.
+**Obtido:** as colunas por profissional mostram a pausa lisa, sem `background-image`, e o rótulo continua claro (`rgba(87, 83, 78, 0.7)`). Ao filtrar uma pessoa (linha do dia única), as listras e o rótulo escuro (`rgb(87, 83, 78)`) aparecem. O `hatchBreaks` só é passado ao `DayTimeline`, e não à grade de colunas por profissional (src/app/(tabs)/index.tsx).
+**Correção sugerida:** passar `hatchBreaks={desktop}` também à grade de colunas por profissional e aplicar o mesmo estilo nela.
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1587,3 +1614,37 @@ Cada cartão mostra o ícone em cima, depois o rótulo e depois o valor, com a l
 Observação (baixa): em 1024 px sobram 11 px; um valor de 5 dígitos ("R$ 12.345,00", cerca de 132 px a 22 px) ainda cortaria nessa largura.
 
 Limpeza: apagados pelo REST os 2 atendimentos de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno" e a despesa de R$ 10 em Materiais.
+
+## Agenda no computador: Dia, Semana e Mês (commit 36851ab) · 14/12/2026
+Web de produção, conta "Teste 2" (só em domicílio, deslocamento de 30 min, pausa das 12 às 13, tema Verde Sálvia), a 1440 e a 1024 px. Dados de teste: 4 clientes (2 com telefone, 1 sem e 1 com série semanal de 2 sessões). Em 15/12: um atendimento confirmado às 09:00, um concluído às 14:00 com recebimento de R$ 35,00 no Pix e um pendente às 16:00 (Nail art, 10 min), mais um bloqueio das 10:30 às 11:00. Hoje: um pendente às 15:00 e um cancelado às 13:00. Para o teste da equipe, uma profissional temporária.
+
+### A) Dia
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Duas colunas | ✅ A 1440 px, a linha do dia tem 775 px e o painel 35% (fixo: não sai do lugar ao rolar a linha do dia). A 1024 px, o painel tem 304 px e não há rolagem lateral nem texto cortado. |
+| 2 | Resumo do dia | ✅ Atendimentos, Previsto e "Próximo às". Hoje mostra "Próximo às 15:00", sem o cancelado das 13:00. Hoje às 11:07, os horários livres são "11:15–12:00, 13:00–15:00, 15:50–18:00": o passado sai, a pausa fica de fora e o cancelado não ocupa. "Copiar horários livres" copia "Horários livres hoje: 11:15–12:00, 13:00–15:00, 15:50–18:00." e mostra o aviso "Horários copiados · Cole na conversa com a cliente.". "+ Novo agendamento" e "Bloquear horário" abrem na data do dia (`?date=` de 15/12). No domingo aparece "Dia fora do expediente.". Com equipe e "Todas" aparece "Escolha uma profissional acima…"; filtrando uma pessoa, aparecem os horários dela. ❌ Os horários livres ignoram o deslocamento: BUG-034. |
+| 3 | Cartão do atendimento | ✅ O atendimento escolhido ganha uma borda de 2 px na cor do tema. O WhatsApp aparece só com telefone e abre `wa.me/55…`; a cliente sem telefone fica sem o botão. O pagamento mostra "A receber R$ 35,00" e "Recebido R$ 35,00 · Pix". O concluído mostra só "Abrir atendimento" e "Ficha da cliente"; Concluir, Remarcar e Cancelar aparecem só no pendente e no confirmado. "Concluir e receber" abre `?acao=concluir` e, antes do horário, pergunta "Concluir antes do horário?". "Remarcar" abre "Editar agendamento". "Abrir atendimento" e "Ficha da cliente" abrem as telas certas. "Cancelar atendimento" na série abre direto a escolha "apenas este / este e os próximos / todos da série"; "Cancelar apenas este" cancela só a sessão de 16/12, e o "Desfazer" do aviso volta para confirmado (conferido no banco). Esc, o X e trocar de dia voltam ao resumo. A 1024 px o painel rola até "Cancelar atendimento". |
+| 4 | Pausa e arrastar | ✅ Linha do dia com listras diagonais e "Pausa" mais escuro. Arrastar o atendimento das 09:00 para as 08:00 pergunta "Remarcar atendimento? … de 09:00 para 08:00 – 08:45" e, ao confirmar, muda o horário e mantém R$ 35,00. ❌ Nas colunas da equipe ("Todas") a pausa fica sem listras: BUG-035. |
+
+### B) Semana
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Horas | ✅ 64 px por hora; rótulos de 12 px, alinhados à direita, em 44 px. |
+| 2 | Cartões | ✅ Borda esquerda de 4 px: o confirmado na cor do tema, o concluído em verde e o pendente em âmbar, com fundo claro. "08:00 Nome" em negrito (só o primeiro nome, de propósito). O serviço aparece abaixo nos de 30 min ou mais, com reticências; o Nail art de 10 min (16 px) mostra só a hora e o nome. |
+| 3 | Linha de agora | ✅ 2 px, com um ponto de 10 px, só na coluna de hoje. |
+| 4 | Cliques | ✅ Um horário vazio abre Novo agendamento com a data e a hora. Na pausa, os horários 12:00–12:45 aparecem em âmbar, e no domingo aparece "Mostrando o dia todo, fora do expediente" (`fora=1`). Um atendimento abre o painel lateral de 340 px. |
+
+Observação (baixa): no tema Verde Sálvia, o confirmado (`rgb(92, 122, 103)`, fundo `rgb(234, 239, 236)`) e o concluído (`rgb(74, 115, 86)`, fundo `rgb(234, 242, 236)`) ficam quase iguais na Semana. No tema rosé a diferença existe; nos temas verdes, só a legenda ajuda a distinguir.
+
+### C) Mês
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Calendário e lista | ✅ Calendário à esquerda e lista do dia à direita, a 1440 e a 1024 px. |
+| 2 | Contagem | ✅ "1 atend.", "3 atend." etc. abaixo dos pontos. Com um atendimento temporário em 05/01/2027, o dia na grade de dezembro mostra só o ponto, sem contagem; em janeiro aparece "1 atend.". |
+| 3 | Lista do dia | ✅ "3 atendimentos · R$ 78,00 previsto". Cada cartão tem a hora, o nome, o status, os serviços, "até HH:MM", a profissional e o valor, com a borda na cor da pessoa (azul para a profissional temporária). "+ Novo agendamento neste dia" e "Bloquear horário" abrem na data. Clicar num cartão abre os detalhes no lugar da lista; o X e o Esc voltam à lista. |
+| 4 | Sem linha do dia | ✅ No computador não há linha do dia abaixo do calendário. |
+
+### D) Abaixo de 1024 px
+✅ A 900 px não há resumo nem painel, e clicar num atendimento abre a tela `/agendamento/[id]` sem `?acao=`. A 375 px o Mês continua como antes: linha do dia abaixo do calendário, sem "N atend." e sem rolagem lateral.
+
+Limpeza: apagados pelo REST os 7 atendimentos, o recebimento ligado, o bloqueio, a profissional temporária e as 4 clientes de teste. O atendimento de 05/01 já tinha sido apagado logo depois do teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
