@@ -781,6 +781,35 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-039 · Média · Clientes: depois de limpar a busca pelo selo, buscar o mesmo termo de novo não filtra
+**Onde:** Computador, Clientes (commit d8c08e4)
+**Passos:**
+1. Na barra de cima, buscar "carla" e apertar Enter: o endereço vira `/clientes?q=carla`, a lista filtra e aparece o selo "carla" ✕.
+2. Clicar no selo: a lista volta inteira, mas o endereço continua `/clientes?q=carla`.
+3. Buscar "carla" de novo na barra de cima e apertar Enter.
+
+**Esperado:** a lista filtra de novo e o selo volta.
+**Obtido:** nada muda: a lista continua inteira e sem selo. Outro termo ("bru") funciona. Recarregar a página com o endereço do passo 2 traz a busca de volta, que a pessoa já tinha limpado.
+**Causa provável:** o selo só faz `setQuery('')` (`src/app/(tabs)/clientes.tsx`, linha 236), e o termo só é recarregado quando o parâmetro `q` muda (linha 76). Como o `q` continua o mesmo, buscar o mesmo termo não dispara nada.
+**Correção sugerida:** o selo também limpar o parâmetro (`router.setParams({ q: undefined })`), ou a barra de cima mandar um valor novo a cada Enter.
+**Status:** aberto.
+
+---
+
+## BUG-040 · Média · Clientes a 1024 px com a ficha aberta: os filtros não quebram linha e "Aniversariantes" fica cortado sob a ficha
+**Onde:** Computador, Clientes, janela de 1024 px (commit d8c08e4; volta o problema do BUG-038)
+**Passos:**
+1. Abrir Clientes a 1024×768.
+2. Abrir a ficha de uma cliente.
+
+**Esperado:** os filtros ficam inteiros na coluna da lista e quebram para uma 2ª linha quando não cabem (como em 7b78d9e).
+**Obtido:** a coluna da lista tem 372 px, mas a linha de filtros fica com 491 px, numa linha só. "Aniversariantes de dezembro" vai de x 525 a x 696, e a ficha começa em x 644: o filtro aparece cortado em "Aniversariantes de d…". O selo de busca, quando aparece, empurra os filtros ainda mais para a direita. A 1440 px (lista de 708 px) cabe.
+**Causa provável:** a linha de filtros tem `flex-wrap`, mas a largura dela não está limitada à da coluna (o pai também cresce para 491 px), então não quebra.
+**Correção sugerida:** limitar a linha de filtros à largura da lista (`width: '100%'` ou `alignSelf: 'stretch'` com `minWidth: 0` no pai) para o `flex-wrap` funcionar.
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1808,3 +1837,28 @@ Observação (baixa): como o fundo do lucro é transparente a 5%, o cartão fica
 ✅ A 1023 px, a Agenda volta ao cabeçalho antigo ("Dez 2026" com as setas, título do dia, Bloquear, bloco vazio e "Compartilhar meu link"). O Financeiro volta à linha de mês dentro da página, sem ir para meses futuros. Ajustes fica numa coluna só. No celular, a Agenda está igual a antes, e "Compartilhar meu link" abre o compartilhamento do aparelho.
 
 Limpeza: apagados pelo REST a receita, os 2 atendimentos, o bloqueio e a cliente de teste; o tema voltou para Verde Sálvia. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
+
+## Clientes e Hoje no computador (commit d8c08e4) · 14/12/2026
+Web de produção (entry-dfeeec24), conta "Teste 2", a 1440×900 e a 1024×768; conferido também a 1023 px e no celular (375 px). Dados de teste: a cliente "QA Carla Selo" e de 1 a 8 atendimentos para hoje.
+
+### A) Clientes
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Busca e filtros | ✅ Só existe o campo da barra de cima. Os filtros ficam à esquerda, no topo da lista (Todas em x 267). |
+| 2 | Busca com Enter e selo | ❌ Buscar "carla" e apertar Enter filtra a lista e mostra o selo "carla" ✕ antes dos filtros. Clicar no selo limpa a busca e a lista volta inteira; sem busca, não há selo. `?filtro=retorno` abre "Para chamar de volta" marcado. Mas, depois de limpar pelo selo, buscar o mesmo termo de novo não faz nada: **BUG-039**. |
+| 3 | Atalho C | ✅ O botão mostra o selo C ("Nova cliente (atalho C)"). Com Clientes aberta e fora de um campo, C abre Nova cliente. Digitar "c" na busca de cima ou no campo Nome não abre nada (o campo recebe "cccC"). Na Agenda e em Hoje, C não faz nada. N abre Novo agendamento e / leva à busca. |
+| 4 | Tabela e ficha | ⚠️ A tabela fica no cartão branco (cantos de 18 px). A ficha tem 460 px a 1440 e 380 px a 1024. As ações aparecem e a ordenação por nome inverte. Com a ficha, a tabela rola para o lado (900 em 706 px a 1440 e 900 em 370 px a 1024). Mas, a 1024 com a ficha, os filtros não quebram linha e "Aniversariantes" fica cortado: **BUG-040**. |
+
+### B) Hoje
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Mesma altura | ✅ Com 1 atendimento, "Atendimentos de hoje" estica até o fim do último cartão da direita (os dois em y 650 a 1440 e em y 698 a 1024). Com 8 atendimentos, a esquerda vai até y 827 e a direita fica mais curta, como esperado. |
+| 2 | Dia vazio | ✅ O cartão estica até y 650, e o ícone, "Nenhum atendimento hoje" e "+ Novo agendamento" ficam centralizados (o texto fica 11 px abaixo do centro por causa do ícone acima). |
+| 3 | Espaços na direita | ✅ A coluna usa `gap: 16px`. Do fim de "Abrir a agenda do dia" ao título dos aniversariantes, e do cartão dos aniversariantes ao título seguinte, a distância é igual (20 px: os 16 px mais 4 px de margem do título; 44 px a 1024). |
+
+### Abaixo de 1024 px e no celular
+✅ A 1023 e a 375 px, Clientes volta ao campo de busca próprio, aos filtros quebrando linha e ao botão redondo de "Nova cliente"; C não abre nada.
+
+Observação (baixa, já existia antes deste commit): no celular, a tela /hoje (escondida da barra de abas, só abre pelo endereço) mostra as duas colunas espremidas lado a lado, com textos quebrando letra por letra.
+
+Limpeza: apagados pelo REST os 8 atendimentos e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional, nenhum bloqueio e o tema Verde Sálvia.
