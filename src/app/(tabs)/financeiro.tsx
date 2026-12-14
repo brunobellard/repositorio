@@ -7,6 +7,8 @@ import { ExportFinanceSheet } from '@/components/export-sheets';
 import { BalanceSummary } from '@/components/balance-summary';
 import { TeamCommissions } from '@/components/team-commissions';
 import { FinanceChart, TransactionsTable } from '@/components/desktop/finance-desktop';
+import { filteredSummary, MobileFinanceFilters } from '@/components/finance-filters';
+import { applyFinanceFilter, balanceOf, EMPTY_FINANCE_FILTER, type FinanceFilter, isFilterActive } from '@/lib/finance-filter';
 import { useDesktop } from '@/hooks/useDesktop';
 import { FinanceSkeleton } from '@/components/skeleton';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
@@ -145,6 +147,12 @@ export default function FinanceiroScreen() {
       return d >= from && d < to;
     })
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  // Filtros da lista (pagamento e serviço): valem para o período aberto; trocar de mês ou período limpa
+  const periodKey = `${monthOffset}:${activePeriod}`;
+  const [filterState, setFilterState] = useState<{ key: string; f: FinanceFilter }>({ key: '', f: EMPTY_FINANCE_FILTER });
+  const listFilter = filterState.key === periodKey ? filterState.f : EMPTY_FINANCE_FILTER;
+  const setListFilter = (f: FinanceFilter) => setFilterState({ key: periodKey, f });
+  const listed = applyFinanceFilter(filtered, listFilter);
   const income = sum(filtered, 'receita');
   const expense = sum(filtered, 'despesa');
   // Lucro líquido real: receitas já descontadas as taxas de maquininha, menos despesas
@@ -351,6 +359,8 @@ export default function FinanceiroScreen() {
                 clientFullName={clientFullName}
                 onRemoveExpense={(t) => removeExpense(t.id, t.description || t.category, t.amount)}
                 onAddFirst={() => router.push('/financeiro/despesa')}
+                filter={listFilter}
+                onFilterChange={setListFilter}
                 emptyText={isCurrentMonth ? 'Nenhuma movimentação registrada neste período' : 'Nenhuma movimentação neste mês'}
               />
             </View>
@@ -372,8 +382,17 @@ export default function FinanceiroScreen() {
         <SectionLabel>Transações</SectionLabel>
         <View className="mt-3">
           {filtered.length ? (
+            <MobileFinanceFilters source={filtered} value={listFilter} onChange={setListFilter} resultCount={listed.length} />
+          ) : null}
+          {filtered.length && isFilterActive(listFilter) ? (
+            <Text className="mb-2 text-[13px] text-muted">{filteredSummary(listed.length, balanceOf(listed))}</Text>
+          ) : null}
+          {filtered.length && !listed.length ? (
+            <EmptyState compact icon="filter-outline" text="Nada encontrado com esses filtros" />
+          ) : null}
+          {listed.length ? (
             <Card className="py-1">
-              {filtered.map((t, i) => {
+              {listed.map((t, i) => {
                 const income = t.type === 'receita';
                 return (
                   <View key={t.id} className={`flex-row items-center py-3 ${i ? 'border-t border-line' : ''}`}>
@@ -419,7 +438,7 @@ export default function FinanceiroScreen() {
                 );
               })}
             </Card>
-          ) : (
+          ) : filtered.length ? null : (
             <EmptyState
               icon="receipt-outline"
               text={isCurrentMonth ? 'Nenhuma movimentação registrada neste período' : 'Nenhuma movimentação neste mês'}

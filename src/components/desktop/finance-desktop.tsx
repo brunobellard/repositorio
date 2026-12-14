@@ -3,8 +3,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, useState } from 'react';
 import { Pressable, Text, TextInput, View, type ViewStyle } from 'react-native';
 
+import { ActiveFilterPills, DesktopFinanceFilters, filteredSummary } from '@/components/finance-filters';
 import { Card, EmptyState } from '@/components/ui';
 import { addDays, formatDateShort, formatTime, startOfDay, WEEKDAYS_SHORT } from '@/lib/dates';
+import { applyFinanceFilter, balanceOf, EMPTY_FINANCE_FILTER, type FinanceFilter, isFilterActive } from '@/lib/finance-filter';
 import { formatBRL, normalize } from '@/lib/format';
 import { colors, paymentLabels } from '@/theme/colors';
 import type { PaymentMethod, Transaction } from '@/types';
@@ -234,7 +236,12 @@ export function TransactionsTable({
   onRemoveExpense,
   emptyText,
   onAddFirst,
+  filter = EMPTY_FINANCE_FILTER,
+  onFilterChange,
 }: {
+  /** Filtros por forma de pagamento e serviço (guardados na tela, para trocar de mês limpar) */
+  filter?: FinanceFilter;
+  onFilterChange?: (f: FinanceFilter) => void;
   /** Sem nenhum lançamento: link para lançar o primeiro */
   onAddFirst?: () => void;
   transactions: Transaction[];
@@ -247,7 +254,7 @@ export function TransactionsTable({
   const [kind, setKind] = useState<Kind>('todas');
   const [query, setQuery] = useState('');
   const q = normalize(query.trim());
-  const list = transactions.filter(
+  const list = applyFinanceFilter(transactions, filter).filter(
     (t) =>
       (kind === 'todas' || t.type === kind) &&
       (!q || normalize(`${t.description ?? ''} ${t.category} ${(clientFullName ?? clientOf)(t) ?? ''}`).includes(q)),
@@ -265,7 +272,8 @@ export function TransactionsTable({
 
   return (
     <Card className="mb-4 px-0 py-0">
-      <View className="flex-row items-center border-b border-line px-4 py-3">
+      {/* Quebra em duas linhas quando não cabe (ex.: 1024 px com os filtros) */}
+      <View className="flex-row flex-wrap items-center border-b border-line px-4 py-3" style={{ rowGap: 8 }}>
         <Text style={{ marginRight: 16 }} className="text-[14px] font-semibold text-ink">
           Transações
         </Text>
@@ -273,7 +281,7 @@ export function TransactionsTable({
         {chip('receita', 'Entradas')}
         {chip('despesa', 'Saídas')}
         {/* Busca rápida por cliente ou descrição, na mesma linha dos filtros */}
-        <View className="ml-2 flex-1 flex-row items-center rounded-full border border-line bg-bg px-3" style={{ maxWidth: 320 }}>
+        <View className="ml-2 flex-1 flex-row items-center rounded-full border border-line bg-bg px-3" style={{ minWidth: 180, maxWidth: 320 }}>
           <Ionicons name="search" size={14} color={colors.muted} />
           <TextInput
             value={query}
@@ -289,9 +297,16 @@ export function TransactionsTable({
             </Pressable>
           ) : null}
         </View>
+        {onFilterChange ? <DesktopFinanceFilters source={transactions} value={filter} onChange={onFilterChange} /> : null}
         <View className="flex-1" />
-        <Text className="ml-3 text-[12px] text-muted">{list.length} no período</Text>
+        {/* Quantas e o saldo do que está na tabela (com filtro, só do filtrado) */}
+        <Text className="ml-3 text-[12px] text-muted">{filteredSummary(list.length, balanceOf(list))}</Text>
       </View>
+      {onFilterChange && isFilterActive(filter) ? (
+        <View className="border-b border-line px-4 pt-2">
+          <ActiveFilterPills value={filter} onChange={onFilterChange} />
+        </View>
+      ) : null}
       {list.length ? (
         <View style={SCROLL_X}>
         <View style={{ minWidth: 760 }}>
@@ -352,7 +367,7 @@ export function TransactionsTable({
         </View>
       ) : (
         <View className="items-center py-2">
-          <EmptyState compact icon="receipt-outline" text={q ? 'Nada encontrado com essa busca' : emptyText} />
+          <EmptyState compact icon="receipt-outline" text={q || isFilterActive(filter) ? 'Nada encontrado com esses filtros' : emptyText} />
           {!q && !transactions.length && onAddFirst ? (
             <Pressable accessibilityRole="button" onPress={onAddFirst} hitSlop={6} className="-mt-2 mb-4 rounded-full px-3 py-1 hover:bg-bg">
               <Text className="text-[13px] font-semibold text-primary-dark">+ Lançar primeira movimentação</Text>
