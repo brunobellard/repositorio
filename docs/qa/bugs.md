@@ -1465,3 +1465,18 @@ Observações (baixas):
 - (c) O botão "1 pedido pelo link" tem o nome de acessibilidade "1 pedidos pelo link aguardando" (plural com 1).
 - (d) Na ficha aberta pela tabela, o botão WhatsApp aparece mesmo para cliente sem telefone.
 - (e) Celular (canal preview): não testado nesta rodada.
+
+
+## Correções das observações do layout de computador (commit 5827492) · 14/12/2026
+Web de produção, conta "Teste 2", 1440 × 900 (e 375 × 812 para a ficha no modelo do celular). Dados de teste: profissional "QA Ana", cliente "QA Sem Fone" e 2 pedidos pelo link ("QA Link Um" e "QA Link Dois", WhatsApp fictício com DDD 21).
+
+| Obs. | Resultado |
+|---|---|
+| (a) Grade da Equipe | ✅ Clicar na linha da QA Ana abre `/ajustes/horarios?who=<id>` com "QA Ana" escolhida em "De quem" ("QA Ana segue o horário do estúdio."); a linha "Bruno (você)" abre com "Estúdio · Bruno (você)" escolhido. |
+| (b) WhatsApp no painel | ✅ O painel do atendimento mostra o número formatado como na ficha, "(21) 9xxxx-xxxx". |
+| (c) Chip de pedidos | ✅ Com 1 pedido: "1 pedido pelo link aguardando"; com 2: "2 pedidos pelo link aguardando". |
+| (d) Ficha sem telefone | ✅ No computador, a ficha da "QA Sem Fone" não tem o botão WhatsApp e "Agendar" ocupa a linha toda (404 px); com telefone, WhatsApp e Agendar dividem a linha (198 px cada). No modelo do celular (375 px): sem telefone, "Agendar" com 335 px e sem WhatsApp; com telefone, os dois com 164 px. |
+
+As 4 observações (a) a (d) da seção anterior estão corrigidas. Celular (canal preview): não testado nesta rodada; a ficha foi conferida no navegador com largura de celular.
+
+Limpeza: apagados pelo REST os 2 pedidos, as 3 clientes de teste e a QA Ana. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno" e a despesa de R$ 10 em Materiais.
