@@ -90,6 +90,8 @@ export interface Professional {
   position: number;
   /** Expediente próprio (7 dias); vazio = segue o horário do estúdio */
   hours?: BusinessHours[];
+  /** Comissão (%) sobre o valor dos serviços dos atendimentos concluídos; vazio = 0 */
+  commissionPercent?: number;
 }
 
 export interface Service {
@@ -203,6 +205,8 @@ export interface Transaction {
   appointmentId?: string;
   /** Venda de pacote que gerou esta receita */
   clientPackageId?: string;
+  /** Comissão paga a esta profissional (despesa) */
+  professionalId?: string;
   occurredAt: string;
   /** Valor bruto (= amount), taxa da maquininha e valor líquido */
   grossAmount: number;

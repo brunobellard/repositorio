@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 
 import { ExportFinanceSheet } from '@/components/export-sheets';
 import { BalanceSummary } from '@/components/balance-summary';
+import { TeamCommissions } from '@/components/team-commissions';
 import { FinanceSkeleton } from '@/components/skeleton';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 import { Card, EmptyState, Fab, Screen, ScreenTitle, SectionLabel, Segmented } from '@/components/ui';
@@ -199,6 +200,14 @@ export default function FinanceiroScreen() {
 
         {/* Saldo das clientes: o que ainda vão pagar e o crédito que têm guardado */}
         <BalanceSummary />
+
+        {/* Equipe (Empresarial): quanto cada uma atendeu e a comissão a pagar */}
+        <TeamCommissions
+          from={from}
+          to={isCurrentMonth ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : monthEnd}
+          periodLabel={periodLabel}
+          isCurrentMonth={isCurrentMonth}
+        />
 
         <SectionLabel>Transações</SectionLabel>
         <View className="mt-3">

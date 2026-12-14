@@ -36,11 +36,15 @@ function ProfessionalForm() {
   );
   // Vazio = faz todos os serviços
   const [serviceIds, setServiceIds] = useState<string[]>(existing?.serviceIds ?? []);
+  // Comissão em %, digitada como texto ("40" ou "37,5")
+  const [commission, setCommission] = useState(existing?.commissionPercent ? String(existing.commissionPercent).replace('.', ',') : '');
+  const commissionValue = commission.trim() ? Number(commission.replace(',', '.')) : 0;
+  const commissionOk = Number.isFinite(commissionValue) && commissionValue >= 0 && commissionValue <= 100;
   const [saving, setSaving] = useState(false);
 
   const available = services.filter((s) => !s.removed && s.active);
   const allServices = serviceIds.length === 0;
-  const canSave = !!name.trim() && !saving;
+  const canSave = !!name.trim() && commissionOk && !saving;
 
   function toggleService(sid: string) {
     setServiceIds((list) => (list.includes(sid) ? list.filter((x) => x !== sid) : [...list, sid]));
@@ -56,6 +60,9 @@ function ProfessionalForm() {
       // Marcou todos um a um: mesmo que "todos" (e inclui os serviços criados depois)
       serviceIds: available.every((s) => serviceIds.includes(s.id)) ? [] : serviceIds,
       isActive: existing?.isActive ?? true,
+      // Mantém o horário próprio dela (editado em Horário de funcionamento)
+      hours: existing?.hours,
+      commissionPercent: Math.round(commissionValue * 100) / 100,
     });
     setSaving(false);
     if (ok) closeModal();
@@ -100,6 +107,25 @@ function ProfessionalForm() {
           {allServices
             ? 'Ela aparece para qualquer serviço, inclusive os que você cadastrar depois.'
             : 'Ao agendar, ela só aparece quando todos os serviços escolhidos estão marcados aqui.'}
+        </Text>
+
+        <SectionLabel>Comissão</SectionLabel>
+        <View className="flex-row items-center">
+          <View className="w-28">
+            <Field
+              label="Porcentagem"
+              value={commission}
+              onChangeText={(t) => setCommission(t.replace(/[^\d,.]/g, '').slice(0, 5))}
+              placeholder="0"
+              keyboardType="decimal-pad"
+            />
+          </View>
+          <Text className="ml-2 mt-3 text-[16px] font-semibold text-ink">%</Text>
+        </View>
+        <Text className={`-mt-1 text-[12px] leading-4 ${commissionOk ? 'text-muted' : 'text-[#B2474F]'}`}>
+          {commissionOk
+            ? 'Sobre o valor dos serviços dos atendimentos concluídos por ela (sem a taxa de deslocamento). O Financeiro mostra quanto pagar.'
+            : 'Use um número de 0 a 100.'}
         </Text>
       </ScrollView>
 

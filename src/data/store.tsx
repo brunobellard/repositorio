@@ -205,6 +205,7 @@ const toTransaction = (r: any): Transaction => ({
   paymentMethod: r.payment_method ?? undefined,
   appointmentId: r.appointment_id ?? undefined,
   clientPackageId: r.client_package_id ?? undefined,
+  professionalId: r.professional_id ?? undefined,
   occurredAt: new Date(r.occurred_at).toISOString(),
   grossAmount: Number(r.gross_amount ?? r.amount),
   feeAmount: Number(r.fee_amount ?? 0),
@@ -244,6 +245,7 @@ const toProfessional = (r: any): Professional => ({
   isActive: r.is_active ?? true,
   position: r.position ?? 0,
   hours: Array.isArray(r.hours) && r.hours.length ? r.hours.map(toHours) : undefined,
+  commissionPercent: Number(r.commission_percent ?? 0),
 });
 const byPosition = (a: Professional, b: Professional) => a.position - b.position || a.name.localeCompare(b.name);
 const toTemplate = (r: any): MessageTemplate => ({
@@ -1768,6 +1770,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
         service_ids: p.serviceIds?.length ? p.serviceIds : null,
         is_active: p.isActive,
         hours: p.hours?.length ? p.hours.map(hoursRow) : null,
+        commission_percent: Math.min(100, Math.max(0, p.commissionPercent ?? 0)),
         ...(id ? {} : { position: professionals.reduce((m, x) => Math.max(m, x.position + 1), 0) }),
       };
       const { data, error } = id
@@ -1995,6 +1998,7 @@ const StoreProviderInner = memo(function StoreProviderInner({
           description: t.description ?? null,
           payment_method: t.paymentMethod ?? null,
           occurred_at: t.occurredAt,
+          ...(t.professionalId ? { professional_id: t.professionalId } : {}),
         })
         .select()
         .single();

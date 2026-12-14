@@ -2,8 +2,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { seriesToExtend, slotConflict } from '@/lib/recurrence';
-import { blockAppliesTo, blocksOf, doesServices, hoursOf, matchesFilter, professionalLabel } from '@/lib/team';
-import type { Professional, ScheduleBlock } from '@/types';
+import { blockAppliesTo, blocksOf, commissionReport, doesServices, hoursOf, matchesFilter, professionalLabel } from '@/lib/team';
+import type { Professional, ScheduleBlock, Transaction } from '@/types';
 
 import { appt, local, weekHours } from '../fixtures';
 
@@ -109,5 +109,50 @@ describe('horário e folgas por profissional (fase 2)', () => {
     // Folga da Ana não fecha a agenda da titular
     expect(slotConflict(segunda9, 60, { appointments: [], blocks: blocksOf(blocks, undefined), businessHours: weekHours })).toBeNull();
     expect(slotConflict(segunda9, 60, { appointments: [], blocks: blocksOf(blocks, 'ana'), businessHours: weekHours })).toBe('Folga');
+  });
+});
+
+describe('comissão por profissional (fase 3)', () => {
+  const from = new Date('2030-03-01T00:00:00.000Z');
+  const to = new Date('2030-04-01T00:00:00.000Z');
+  const ana40: Professional = { ...ana, commissionPercent: 40 };
+  const tx = (p: Partial<Transaction>): Transaction => ({
+    id: 't',
+    type: 'despesa',
+    amount: 10,
+    category: 'Comissão',
+    occurredAt: '2030-03-10T12:00:00.000Z',
+    grossAmount: 10,
+    feeAmount: 0,
+    netAmount: 10,
+    ...p,
+  });
+
+  it('CT-EQP-11 comissão sobre os serviços concluídos, sem deslocamento, descontando o já pago', () => {
+    const list = [
+      appt({ id: '1', status: 'concluido', professionalId: 'ana', totalPrice: 120, travelFee: 20 }),
+      appt({ id: '2', status: 'concluido', professionalId: 'ana', totalPrice: 50 }),
+      appt({ id: '3', status: 'confirmado', professionalId: 'ana', totalPrice: 999 }), // não concluído
+      appt({ id: '4', status: 'concluido', professionalId: 'ana', totalPrice: 80, startsAt: '2030-04-02T13:00:00.000Z' }), // outro mês
+      appt({ id: '5', status: 'concluido', totalPrice: 70 }), // titular
+    ];
+    const rows = commissionReport(list, [tx({ amount: 20, professionalId: 'ana' }), tx({ amount: 5 })], [ana40], 'Você', '#000', from, to);
+    expect(rows[0]).toMatchObject({ name: 'Você', served: 1, revenue: 70, commission: 0, due: 0 });
+    expect(rows[1]).toMatchObject({ name: 'Ana', served: 2, revenue: 150, commission: 60, paid: 20, due: 40 });
+  });
+
+  it('CT-EQP-12 pagou mais que a comissão: nada a pagar; desativada sem movimento fica de fora', () => {
+    const inativa: Professional = { ...bia, isActive: false, commissionPercent: 50 };
+    const rows = commissionReport(
+      [appt({ status: 'concluido', professionalId: 'ana', totalPrice: 100 })],
+      [tx({ amount: 100, professionalId: 'ana' })],
+      [ana40, inativa],
+      'Você',
+      '#000',
+      from,
+      to,
+    );
+    expect(rows.map((r) => r.name)).toEqual(['Você', 'Ana']);
+    expect(rows[1]).toMatchObject({ commission: 40, paid: 100, due: 0 });
   });
 });

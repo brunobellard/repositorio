@@ -1,5 +1,5 @@
 // Equipe (plano Empresarial): a dona é a titular (sem registro) e as profissionais ficam em `professionals`.
-import type { Appointment, BusinessHours, Professional, ScheduleBlock } from '@/types';
+import type { Appointment, BusinessHours, Professional, ScheduleBlock, Transaction } from '@/types';
 
 /** Cores para marcar as profissionais na agenda */
 export const PROFESSIONAL_COLORS = ['#8B7AA8', '#6B8E78', '#C08497', '#B56555', '#5B8DB8', '#A68A64', '#D08C3A', '#4F9D9A'];
@@ -58,4 +58,64 @@ export function blockTargetLabel(b: ScheduleBlock, professionals: Professional[]
   if (b.professionalId) return professionals.find((p) => p.id === b.professionalId)?.name ?? 'Profissional';
   if (b.ownerOnly) return professionalLabel(undefined, professionals, ownerName);
   return 'Todo o estúdio';
+}
+
+export interface CommissionRow {
+  /** Vazio = a titular */
+  professionalId?: string;
+  name: string;
+  color: string;
+  /** Atendimentos concluídos no período */
+  served: number;
+  /** Valor dos serviços (sem deslocamento) */
+  revenue: number;
+  percent: number;
+  commission: number;
+  /** Comissão já paga no período */
+  paid: number;
+  /** Falta pagar (nunca negativo) */
+  due: number;
+}
+
+const cents = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Comissões do período: por pessoa, os atendimentos concluídos (pela data do atendimento), o valor dos
+ * serviços sem a taxa de deslocamento, a comissão e o que já foi pago (despesas ligadas a ela no período).
+ * A titular entra só com o faturamento (não tem comissão). Quem não atendeu nem recebeu fica de fora,
+ * exceto as profissionais ativas.
+ */
+export function commissionReport(
+  appointments: Appointment[],
+  transactions: Transaction[],
+  professionals: Professional[],
+  ownerLabel: string,
+  ownerColor: string,
+  from: Date,
+  to: Date,
+): CommissionRow[] {
+  const inPeriod = (iso: string) => {
+    const d = new Date(iso);
+    return d >= from && d < to;
+  };
+  const done = appointments.filter((a) => a.status === 'concluido' && inPeriod(a.startsAt));
+  const row = (pid: string | undefined, name: string, color: string, percent: number): CommissionRow => {
+    const mine = done.filter((a) => (a.professionalId ?? undefined) === pid);
+    const revenue = cents(mine.reduce((s, a) => s + Math.max(0, a.totalPrice - (a.travelFee ?? 0)), 0));
+    const commission = pid ? cents((revenue * percent) / 100) : 0;
+    const paid = pid
+      ? cents(
+          transactions
+            .filter((t) => t.type === 'despesa' && t.professionalId === pid && inPeriod(t.occurredAt))
+            .reduce((s, t) => s + t.amount, 0),
+        )
+      : 0;
+    return { professionalId: pid, name, color, served: mine.length, revenue, percent, commission, paid, due: Math.max(0, cents(commission - paid)) };
+  };
+  const rows = [row(undefined, ownerLabel, ownerColor, 0)];
+  for (const p of [...professionals].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))) {
+    const r = row(p.id, p.name, p.color, p.commissionPercent ?? 0);
+    if (p.isActive || r.served || r.paid) rows.push(r);
+  }
+  return rows;
 }
