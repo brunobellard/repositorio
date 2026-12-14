@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { Button, Chip, Field, SectionLabel, Segmented } from '@/components/ui';
@@ -15,6 +16,7 @@ const DURATIONS = [30, 60, 90, 120, 180, 240];
 
 export default function NovoBloqueio() {
   const params = useLocalSearchParams<{ date?: string; para?: string }>();
+  const insets = useSafeAreaInsets();
   const { addBlock, appointments: allAppointments, clients, businessHours: studioHours, professionals, profile } = useStore();
   // Equipe: para quem vale o bloqueio. 'all' = todo o estúdio, 'owner' = só a titular, ou o id da profissional
   const team = professionals.filter((p) => p.isActive);
@@ -92,7 +94,7 @@ export default function NovoBloqueio() {
 
   return (
     <HeaderKeyboardView>
-    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
       <Segmented
         value={kind}
         onChange={(k) => {
@@ -162,17 +164,17 @@ export default function NovoBloqueio() {
         ))}
       </View>
       <Field label="Ou escreva" value={reason} onChangeText={setReason} placeholder="Motivo do bloqueio" />
-
-      <View className="mt-4">
-        <Button
-          title={saving ? 'Salvando…' : 'Bloquear'}
-          icon="lock-closed-outline"
-          loading={saving}
-          onPress={save}
-          disabled={!reason.trim()}
-        />
-      </View>
     </ScrollView>
+    {/* Rodapé fixo acima da barra de navegação do Android (antes ficava por baixo dela) */}
+    <View className="border-t border-line bg-surface px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
+      <Button
+        title={saving ? 'Salvando…' : 'Bloquear'}
+        icon="lock-closed-outline"
+        loading={saving}
+        onPress={save}
+        disabled={!reason.trim()}
+      />
+    </View>
     </HeaderKeyboardView>
   );
 }

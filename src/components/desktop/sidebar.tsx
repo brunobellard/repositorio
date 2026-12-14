@@ -63,8 +63,11 @@ export const SIDEBAR_WIDTH = 232;
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { profile, appointments } = useStore();
-  const { currentPlan } = usePlanAccess();
+  const { profile, appointments, professionals } = useStore();
+  const { currentPlan, has } = usePlanAccess();
+  // Equipe só no plano Empresarial (ou se já houver profissional cadastrada, para não sumir com ela)
+  const showTeam = has('multiProfessional') || professionals.length > 0;
+  const items = showTeam ? ITEMS : ITEMS.filter((it) => it.href !== '/ajustes/equipe');
   const pending = pendingOnlineRequests(appointments).length;
   const name = profile.businessName?.trim() || 'Meu estúdio';
 
@@ -97,7 +100,7 @@ export function Sidebar() {
         </Text>
       </Pressable>
 
-      {ITEMS.map((it) => {
+      {items.map((it) => {
         const on = it.match(pathname);
         return (
           <Pressable
