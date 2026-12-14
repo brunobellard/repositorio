@@ -1435,7 +1435,7 @@ Web de produção (entry-52386ea4), conta "Teste 2" (Empresarial). Profissionais
 | 5 | Sem comissão e desativada | ✅ QA Bia: "1 atendimento concluído · sem comissão cadastrada", sem botão Pagar. Com a QA Bia desativada, ela continua em dezembro (tem atendimento) e some de novembro (sem movimento); a QA Cris (desativada, sem movimento) não aparece em nenhum mês. |
 | 6 | Sem equipe | ✅ Na própria Teste 2, depois de apagar as profissionais, o Financeiro volta sem o cartão Equipe. Na conta QA Estúdio (Pro), conferido pelo usuário (captura de tela): Financeiro de dezembro com Faturamento, Despesas, Lucro líquido real, Atendimentos pagos e Transações, sem o cartão Equipe. |
 | 7 | Banco | ✅ Receita com `professional_id` é recusada (`transactions_professional_only_expense`). Despesa com `professional_id` que não é da conta é recusada (`transactions_professional_same_owner`; testado com um id inexistente, que cai na mesma regra). |
-| 8 | Celular (EAS Update) | Não testado nesta rodada (depende do celular do usuário). |
+| 8 | Celular (EAS Update) | ✅ Feito pelo usuário em 13/12/2026: depois do update, o cartão Equipe aparece no Financeiro e o campo Comissão aparece na tela da profissional. Conferido depois no banco que a Teste 2 ficou sem profissionais. |
 
 Limpeza: apagados pelo REST a despesa de comissão, os 6 atendimentos e a cliente de teste e as 3 profissionais. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente que já existia e a despesa de R$ 10 em Materiais; nenhuma profissional nem folga; "Você recebe agendamentos pelo link" ligado.
 
