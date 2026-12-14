@@ -56,7 +56,7 @@ export default function Login() {
   }
 
   const header = (
-    <View className={split ? 'mb-6' : 'mb-8 items-center'}>
+    <View className={split ? 'mb-4' : 'mb-8 items-center'}>
       {split ? (
         <>
           <Text className="text-[24px] font-bold tracking-tight text-ink">
@@ -94,14 +94,14 @@ export default function Login() {
           ]}
         />
 
-        <View className="mt-5">
+        <View className={split ? 'mt-4' : 'mt-5'}>
           {creating ? (
             <>
-              <Field label="Nome do estúdio" value={businessName} onChangeText={setBusinessName} placeholder="Ex: Studio Ana Lima" />
-              <Field label="Seu nome" value={ownerName} onChangeText={setOwnerName} placeholder="Ex: Ana Lima" />
+              <Field compact={split} label="Nome do estúdio" value={businessName} onChangeText={setBusinessName} placeholder="Ex: Studio Ana Lima" />
+              <Field compact={split} label="Seu nome" value={ownerName} onChangeText={setOwnerName} placeholder="Ex: Ana Lima" />
             </>
           ) : null}
-          <Field
+          <Field compact={split}
             label="E-mail"
             value={email}
             onChangeText={setEmail}
@@ -111,7 +111,7 @@ export default function Login() {
             autoComplete="email"
             onFocus={revealField}
           />
-          <Field
+          <Field compact={split}
             label="Senha"
             value={password}
             onChangeText={setPassword}
@@ -183,8 +183,8 @@ export default function Login() {
               </View>
             )}
             <View
-              className="w-full rounded-2xl border border-line bg-surface p-8"
-              style={{ boxShadow: '0 1px 3px rgba(42, 35, 38, 0.06)' }}>
+              className="w-full rounded-2xl border border-line bg-surface"
+              style={{ padding: 24, boxShadow: '0 1px 3px rgba(42, 35, 38, 0.06)' }}>
               {header}
               {form}
             </View>

@@ -174,15 +174,17 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+/** compact: campo de 44 px de altura (login no computador, para caber sem rolar) */
+export function Field({ label, compact, ...props }: TextInputProps & { label: string; compact?: boolean }) {
   return (
     <View className="mb-3">
-      <Text className="mb-1.5 text-[13px] font-medium text-muted">{label}</Text>
+      <Text className={`${compact ? 'mb-1' : 'mb-1.5'} text-[13px] font-medium text-muted`}>{label}</Text>
       <TextInput
         // Leitor de tela anuncia o nome do campo ("E-mail"), não o exemplo do placeholder
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
-        className="rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] text-ink"
+        style={compact ? { height: 44 } : undefined}
+        className={`rounded-2xl border border-line bg-surface px-4 ${compact ? 'py-2' : 'py-3'} text-[15px] text-ink`}
         {...props}
       />
     </View>
