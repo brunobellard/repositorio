@@ -22,11 +22,22 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-export function ScreenTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+export function ScreenTitle({
+  title,
+  subtitle,
+  right,
+  above,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  /** No lugar do subtítulo: um conteúdo próprio (ex.: seletor de mês) */
+  above?: ReactNode;
+}) {
   return (
     <View className="flex-row items-end justify-between px-5 pb-3 pt-2">
       <View className="flex-1">
-        {subtitle ? <Text className="text-sm text-muted">{subtitle}</Text> : null}
+        {above ?? (subtitle ? <Text className="text-sm text-muted">{subtitle}</Text> : null)}
         <Text className="text-[28px] font-bold tracking-tight text-ink">{title}</Text>
       </View>
       {right}

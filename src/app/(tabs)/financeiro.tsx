@@ -21,6 +21,13 @@ import { colors, paymentLabels } from '@/theme/colors';
 
 type Period = 'hoje' | 'semana' | 'mes';
 
+/** Cor do tema com transparência (#RRGGBB → rgba) */
+function tint(hex: string, alpha: number) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return hex;
+  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
+}
+
 function Stat({
   label,
   value,
@@ -47,8 +54,9 @@ function Stat({
   if (wide) {
     return (
       <View
-        className={`mb-3 flex-1 rounded-card border bg-surface p-4 ${highlight ? 'border-primary' : 'border-line'}`}
-        style={highlight ? { borderWidth: 1.5 } : undefined}>
+        className={`mb-3 flex-1 rounded-card border p-4 ${highlight ? '' : 'border-line bg-surface'}`}
+        // Destaque suave na cor do tema (borda a 40% e fundo a 5%), para qualquer paleta
+        style={highlight ? { borderColor: tint(colors.primary, 0.4), backgroundColor: tint(colors.primary, 0.05) } : undefined}>
         <View className="flex-row items-center">
           {icon ? (
             <View className="mr-2 h-7 w-7 items-center justify-center rounded-full bg-primary-soft">
@@ -159,6 +167,45 @@ export default function FinanceiroScreen() {
       <ScreenTitle
         title="Financeiro"
         subtitle={`${MONTHS[monthStart.getMonth()]} de ${monthStart.getFullYear()}`}
+        above={
+          desktop ? (
+            // Computador: troca de mês direto no cabeçalho (‹ Dezembro de 2026 ›) e "Hoje" para voltar
+            <View className="flex-row items-center">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Mês anterior"
+                accessibilityState={{ disabled: !canGoBack }}
+                disabled={!canGoBack}
+                onPress={() => setMonthOffset(monthOffset - 1)}
+                hitSlop={6}
+                className={`-ml-1 rounded-full p-0.5 hover:bg-line ${canGoBack ? '' : 'opacity-30'}`}>
+                <Ionicons name="chevron-back" size={15} color={colors.muted} />
+              </Pressable>
+              <Text style={{ minWidth: 128 }} className="text-center text-sm font-medium text-muted">
+                {MONTHS[monthStart.getMonth()]} de {monthStart.getFullYear()}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Próximo mês"
+                accessibilityState={{ disabled: monthOffset >= 12 }}
+                disabled={monthOffset >= 12}
+                onPress={() => setMonthOffset(monthOffset + 1)}
+                hitSlop={6}
+                className={`rounded-full p-0.5 hover:bg-line ${monthOffset >= 12 ? 'opacity-30' : ''}`}>
+                <Ionicons name="chevron-forward" size={15} color={colors.muted} />
+              </Pressable>
+              {isCurrentMonth ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Voltar para o mês atual"
+                  onPress={() => setMonthOffset(0)}
+                  className="ml-2 rounded-full border border-line bg-surface px-2.5 py-0.5 hover:bg-bg">
+                  <Text className="text-[12px] font-semibold text-ink">Hoje</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : undefined
+        }
         right={
           desktop ? (
             // Computador: ações no topo à direita; a principal em destaque
@@ -217,7 +264,8 @@ export default function FinanceiroScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
         }>
-        {/* Mês: ‹ Novembro 2026 › */}
+        {/* Mês: ‹ Novembro 2026 › (no computador fica no cabeçalho) */}
+        {desktop ? null : (
         <View className="mb-3 flex-row items-center justify-between">
           <Pressable
             accessibilityRole="button"
@@ -243,6 +291,7 @@ export default function FinanceiroScreen() {
             <Ionicons name="chevron-forward" size={20} color={colors.ink} />
           </Pressable>
         </View>
+        )}
         {isCurrentMonth ? (
           <View className="mb-3">
             <Segmented
@@ -293,6 +342,7 @@ export default function FinanceiroScreen() {
                 clientOf={clientOf}
                 clientFullName={clientFullName}
                 onRemoveExpense={(t) => removeExpense(t.id, t.description || t.category, t.amount)}
+                onAddFirst={() => router.push('/financeiro/despesa')}
                 emptyText={isCurrentMonth ? 'Nenhuma movimentação registrada neste período' : 'Nenhuma movimentação neste mês'}
               />
             </View>

@@ -55,6 +55,21 @@ export function FinanceChart({ transactions, from, to }: { transactions: Transac
   const tip = hover !== null ? totals[hover] : null;
   const AXIS = 64;
 
+  // Mês sem lançamentos: cartão baixo com o aviso, sem eixo, barras nem caixinha
+  if (!top) {
+    return (
+      <Card className="mb-4">
+        <Text className="text-[14px] font-semibold text-ink">Movimento por dia</Text>
+        <View style={{ minHeight: 140 }} className="items-center justify-center">
+          <View className="mb-2 h-10 w-10 items-center justify-center rounded-full bg-primary-soft">
+            <Ionicons name="bar-chart-outline" size={18} color={colors.primaryDark} />
+          </View>
+          <Text className="text-[13px] text-muted">Nenhuma movimentação registrada neste período</Text>
+        </View>
+      </Card>
+    );
+  }
+
   return (
     <Card className="mb-4">
       <View className="mb-3 flex-row items-center">
@@ -218,7 +233,10 @@ export function TransactionsTable({
   clientFullName,
   onRemoveExpense,
   emptyText,
+  onAddFirst,
 }: {
+  /** Sem nenhum lançamento: link para lançar o primeiro */
+  onAddFirst?: () => void;
   transactions: Transaction[];
   clientOf: (t: Transaction) => string | null;
   /** Nome completo de quem pagou: a busca acha também pelo sobrenome */
@@ -333,8 +351,13 @@ export function TransactionsTable({
         </View>
         </View>
       ) : (
-        <View className="py-6">
-          <EmptyState icon="receipt-outline" text={q ? 'Nada encontrado com essa busca' : emptyText} />
+        <View className="items-center py-2">
+          <EmptyState compact icon="receipt-outline" text={q ? 'Nada encontrado com essa busca' : emptyText} />
+          {!q && !transactions.length && onAddFirst ? (
+            <Pressable accessibilityRole="button" onPress={onAddFirst} hitSlop={6} className="-mt-2 mb-4 rounded-full px-3 py-1 hover:bg-bg">
+              <Text className="text-[13px] font-semibold text-primary-dark">+ Lançar primeira movimentação</Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
     </Card>
