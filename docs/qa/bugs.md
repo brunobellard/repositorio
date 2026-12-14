@@ -1421,3 +1421,22 @@ Web de produção (entry-58f4d671). Conta "Teste 2" (Empresarial, atende a domic
 Limpeza: apagados pelo REST os agendamentos das clientes de teste (58, porque o app estende sozinho a série sem fim da QA Ana), as 4 folgas/bloqueios, as 2 profissionais e as 4 clientes de teste (a "QA Equipe Cliente" e as 3 criadas pelo link). Conferido no banco: sobraram só os 2 agendamentos de novembro e a cliente que já existia; nenhuma profissional, folga ou transação nova; "Você recebe agendamentos pelo link" ligado.
 
 Observação (baixa): a inicial no cartão é a primeira letra do nome; duas profissionais com a mesma inicial (no teste, "QA Ana" e "QA Bia") só se distinguem pela cor do círculo.
+
+
+## Empresarial fase 3: comissão por profissional e cartão Equipe no Financeiro (commit 5f4c318) · 13/12/2026
+Web de produção (entry-52386ea4), conta "Teste 2" (Empresarial). Profissionais de teste "QA Ana" (37,5%, horário próprio com segunda fechada), "QA Bia" (sem comissão) e "QA Cris" (desativada, sem movimento); cliente "QA Comissao Cliente". Os atendimentos de teste foram criados pelo REST já com o status certo (sem passar pela tela de concluir), por isso o Faturamento do mês fica em R$ 0,00 no teste.
+
+| # | Caso | Resultado |
+|---|---|---|
+| 1 | Campo Comissão | ✅ Nova profissional tem "Comissão · Porcentagem %". "150" mostra "Use um número de 0 a 100." e o Salvar fica desativado. "37,5" salva e grava `commission_percent = 37.5`; ao editar, o campo volta com "37,5". |
+| 2 | Editar não apaga o horário próprio | ✅ Com o horário próprio da QA Ana ligado (segunda fechada), troquei a cor e salvei: `hours` continua com a segunda fechada, `commission_percent` continua 37,5 e a Equipe mostra "horário próprio". |
+| 3 | Cartão "Equipe no mês" | ✅ Dezembro: "Bruno (você) · R$ 70,00 · 1 atendimento concluído"; "QA Ana · R$ 150,00 · 2 atendimentos concluídos · comissão 37,5% = R$ 56,25 · A pagar R$ 56,25 · Pagar". Os R$ 150 são R$ 120 com R$ 20 de deslocamento (conta R$ 100) + R$ 50; o atendimento confirmado de R$ 80 não conta. "Hoje" e "Esta semana" mudam o título ("Equipe hoje", "Equipe na semana") e zeram, porque os atendimentos são de 10 a 12/12. Novembro: QA Ana R$ 100,00, comissão R$ 37,50. |
+| 4 | Pagar | ✅ Em novembro: "Pagar comissão de QA Ana? R$ 37,50 entra como despesa "Comissão · QA Ana" no Financeiro."; depois "Comissão registrada"; a despesa entra em 30/11 23:59, categoria Comissão, `professional_id` da Ana; Despesas no mês vão de R$ 10,00 para R$ 47,50 e o Lucro para −R$ 47,50; a linha fica "Pago R$ 37,50 · Tudo pago". Excluir pela lixeira ("Excluir despesa? "Comissão · QA Ana" (R$ 37,50) sai do Financeiro.") volta "A pagar R$ 37,50". Em dezembro o pagamento de R$ 56,25 entra com a data de hoje e a linha fica "Tudo pago". |
+| 5 | Sem comissão e desativada | ✅ QA Bia: "1 atendimento concluído · sem comissão cadastrada", sem botão Pagar. Com a QA Bia desativada, ela continua em dezembro (tem atendimento) e some de novembro (sem movimento); a QA Cris (desativada, sem movimento) não aparece em nenhum mês. |
+| 6 | Sem equipe | ✅ Na própria Teste 2, depois de apagar as profissionais, o Financeiro volta sem o cartão Equipe. Não troquei para a conta QA Estúdio nesta rodada (precisa do login do usuário). |
+| 7 | Banco | ✅ Receita com `professional_id` é recusada (`transactions_professional_only_expense`). Despesa com `professional_id` que não é da conta é recusada (`transactions_professional_same_owner`; testado com um id inexistente, que cai na mesma regra). |
+| 8 | Celular (EAS Update) | Não testado nesta rodada (depende do celular do usuário). |
+
+Limpeza: apagados pelo REST a despesa de comissão, os 6 atendimentos e a cliente de teste e as 3 profissionais. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente que já existia e a despesa de R$ 10 em Materiais; nenhuma profissional nem folga; "Você recebe agendamentos pelo link" ligado.
+
+Observação (baixa): enquanto nada foi pago no período, a linha mostra só "A pagar" (não aparece "Pago R$ 0,00"); o "Pago" aparece depois do primeiro pagamento.
