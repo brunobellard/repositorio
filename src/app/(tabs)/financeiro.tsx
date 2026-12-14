@@ -149,9 +149,13 @@ export default function FinanceiroScreen() {
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
   // Filtros da lista (pagamento e serviço): valem para o período aberto; trocar de mês ou período limpa
   const periodKey = `${monthOffset}:${activePeriod}`;
-  const [filterState, setFilterState] = useState<{ key: string; f: FinanceFilter }>({ key: '', f: EMPTY_FINANCE_FILTER });
-  const listFilter = filterState.key === periodKey ? filterState.f : EMPTY_FINANCE_FILTER;
-  const setListFilter = (f: FinanceFilter) => setFilterState({ key: periodKey, f });
+  const [listFilter, setListFilter] = useState<FinanceFilter>(EMPTY_FINANCE_FILTER);
+  const [filterKey, setFilterKey] = useState(periodKey);
+  if (filterKey !== periodKey) {
+    // Trocou de período: apaga o filtro de vez (voltar ao período não traz o antigo de volta — BUG-042)
+    setFilterKey(periodKey);
+    setListFilter(EMPTY_FINANCE_FILTER);
+  }
   const listed = applyFinanceFilter(filtered, listFilter);
   const income = sum(filtered, 'receita');
   const expense = sum(filtered, 'despesa');

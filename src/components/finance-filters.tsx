@@ -3,7 +3,7 @@
 // Celular: botão "Filtrar" que abre uma folha com as duas listas.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { Sheet } from '@/components/sheet';
 import { Chip } from '@/components/ui';
@@ -106,10 +106,21 @@ function MenuButton({
   children: React.ReactNode;
 }) {
   const ref = useRef<ComponentRef<typeof Pressable>>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const win = useWindowDimensions();
+  // Onde a lista abre: embaixo do botão, ou em cima quando falta espaço até o fim da janela (BUG-043)
+  const [pos, setPos] = useState<{ x: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
   function open() {
-    ref.current?.measureInWindow((x, y, _w, h) => setPos({ x, y: y + h + 6 }));
+    ref.current?.measureInWindow((x, y, _w, h) => {
+      const below = win.height - (y + h) - 18;
+      const above = y - 18;
+      if (below >= 220 || below >= above) setPos({ x, top: y + h + 6, maxHeight: Math.min(360, below) });
+      else setPos({ x, bottom: win.height - y + 6, maxHeight: Math.min(360, above) });
+    });
   }
+  // Fecha depois do clique terminar: senão o mesmo clique chega ao que está embaixo da lista (ex.: a dica do gráfico)
+  const close = () => {
+    setTimeout(() => setPos(null), 0);
+  };
   const active = count > 0;
   return (
     <>
@@ -128,17 +139,18 @@ function MenuButton({
         </Text>
         <Ionicons name="chevron-down" size={13} color={active ? colors.primaryDark : colors.muted} style={{ marginLeft: 4 }} />
       </Pressable>
-      <Modal visible={!!pos} transparent animationType="none" onRequestClose={() => setPos(null)}>
-        <Pressable accessible={false} onPress={() => setPos(null)} style={{ flex: 1 }}>
+      <Modal visible={!!pos} transparent animationType="none" onRequestClose={close}>
+        <Pressable accessible={false} onPress={close} style={{ flex: 1 }}>
           <Pressable
             accessible={false}
             onPress={() => {}}
             style={{
               position: 'absolute',
-              left: Math.max(8, pos?.x ?? 0),
-              top: pos?.y ?? 0,
+              left: Math.max(8, Math.min(pos?.x ?? 0, win.width - 308)),
+              top: pos?.top,
+              bottom: pos?.bottom,
               width: 300,
-              maxHeight: 360,
+              maxHeight: pos?.maxHeight ?? 360,
               borderRadius: 14,
               borderWidth: 1,
               borderColor: colors.line,
@@ -151,7 +163,7 @@ function MenuButton({
             }}>
             <View className="mb-2 flex-row items-center justify-between">
               <Text className="text-[13px] font-semibold text-ink">{title}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={() => setPos(null)} hitSlop={8}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={close} hitSlop={8}>
                 <Ionicons name="close" size={16} color={colors.muted} />
               </Pressable>
             </View>
