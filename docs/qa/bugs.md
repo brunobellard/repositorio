@@ -725,7 +725,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** o horário livre começa quando termina o deslocamento (10:15 e 16:40), como na linha do dia, que mostra o bloco "Deslocamento · 30 min".
 **Obtido:** os chips mostram "09:45–10:30" e "16:10–18:00", e o texto copiado para a cliente traz esses horários. Ao tentar agendar às 09:50, 14:50 ou 16:15 (dentro desses intervalos), o banco recusa por choque de horário (`appointments_no_overlap_professional`). A cliente pode pedir um horário que o app não aceita. `freeRanges` (src/lib/hours.ts) usa o fim do atendimento (`endsAt`) em vez do fim do deslocamento (`busyUntil`).
 **Correção sugerida:** em `freeRanges`, usar `busyUntil ?? endsAt` como fim do período ocupado. Se possível, descontar também o deslocamento do novo atendimento no fim de cada intervalo, ou avisar no texto copiado que os horários incluem o deslocamento.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 2d64e78, 14/12/2026).
 
 ---
 
@@ -738,6 +738,45 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** a pausa com listras diagonais suaves e o rótulo "Pausa" mais escuro, como no resto do computador.
 **Obtido:** as colunas por profissional mostram a pausa lisa, sem `background-image`, e o rótulo continua claro (`rgba(87, 83, 78, 0.7)`). Ao filtrar uma pessoa (linha do dia única), as listras e o rótulo escuro (`rgb(87, 83, 78)`) aparecem. O `hatchBreaks` só é passado ao `DayTimeline`, e não à grade de colunas por profissional (src/app/(tabs)/index.tsx).
 **Correção sugerida:** passar `hatchBreaks={desktop}` também à grade de colunas por profissional e aplicar o mesmo estilo nela.
+**Status:** fechado · conferido em produção (commit 2d64e78, 14/12/2026).
+
+---
+
+## BUG-036 · Baixa · No gráfico do Financeiro, clicar com o mouse fecha a caixinha em vez de fixá-la
+**Onde:** Computador, Financeiro, gráfico "Movimento por dia" (commit 9b0aeaa)
+**Passos:**
+1. Passar o mouse sobre um dia do gráfico: a caixinha aparece.
+2. Clicar nesse dia.
+
+**Esperado:** o clique fixa a caixinha, e um segundo clique a fecha.
+**Obtido:** o primeiro clique já fecha a caixinha. O mouse em cima já marca o dia (`onHoverIn` → `setHover(i)`), e o clique alterna (`setHover(h => h === i ? null : i)`), então volta para nenhum. Com o mouse, não há como fixar; só no toque, que não tem "passar por cima", o clique fixa.
+**Correção sugerida:** guardar o dia fixado num estado separado (`pinned`), que o clique alterna; a caixinha mostra `pinned ?? hover`, e o `onHoverOut` não apaga o fixado.
+**Status:** aberto.
+
+---
+
+## BUG-037 · Baixa · Busca das transações não acha a cliente pelo nome completo
+**Onde:** Computador, Financeiro, busca "Buscar cliente ou descrição" da tabela (commit 9b0aeaa)
+**Passos:**
+1. Ter uma receita ligada ao atendimento de uma cliente com nome e sobrenome (ex.: "Larissa Oliveira").
+2. Buscar "Oliveira" (ou o nome completo).
+
+**Esperado:** a transação dessa cliente aparece.
+**Obtido:** "Nada encontrado com essa busca". A busca usa o mesmo texto curto da coluna Cliente ("Larissa O."), então só o primeiro nome ou a inicial acham. No teste, "Fin Fone" não achou nada e "qa f" achou.
+**Correção sugerida:** buscar pelo nome completo da cliente (passar à tabela uma função que devolve o nome inteiro para a busca, mantendo o curto só na coluna).
+**Status:** aberto.
+
+---
+
+## BUG-038 · Média · Clientes a 1024 px: com a ficha aberta, o título quebra e a busca e os filtros ficam espremidos
+**Onde:** Computador, Clientes, janela de 1024 px (commit 9b0aeaa)
+**Passos:**
+1. Abrir Clientes a 1024 px.
+2. Clicar em "Ver ficha" numa linha.
+
+**Esperado:** o topo da lista continua legível (título, Exportar, Nova cliente, busca e filtros), e só a tabela rola para o lado.
+**Obtido:** a coluna da lista fica com cerca de 290 px. O título quebra no meio da palavra ("Client" / "es"), "3 cadastradas" quebra, a busca fica estreita com o texto cortado e os três filtros se empilham. A tabela rola para o lado como esperado (900 px de conteúdo em 290 px). Sem a ficha, a 1024 px, o filtro "Aniversariantes de dezembro" já cai para uma segunda linha, à direita.
+**Correção sugerida:** com a ficha aberta abaixo de ~1280 px, pôr a busca e os filtros em linhas próprias com a largura toda (ou esconder Exportar e Nova cliente atrás de um menu), e não deixar o título quebrar (`numberOfLines={1}`). Outra opção é a ficha cobrir a lista (como gaveta) nessa largura.
 **Status:** aberto.
 
 ---
@@ -1648,3 +1687,37 @@ Observação (baixa): no tema Verde Sálvia, o confirmado (`rgb(92, 122, 103)`, 
 ✅ A 900 px não há resumo nem painel, e clicar num atendimento abre a tela `/agendamento/[id]` sem `?acao=`. A 375 px o Mês continua como antes: linha do dia abaixo do calendário, sem "N atend." e sem rolagem lateral.
 
 Limpeza: apagados pelo REST os 7 atendimentos, o recebimento ligado, o bloqueio, a profissional temporária e as 4 clientes de teste. O atendimento de 05/01 já tinha sido apagado logo depois do teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
+
+## Correções da Agenda (2d64e78) e Financeiro/Clientes no computador (9b0aeaa) · 14/12/2026
+Web de produção (entry-56ab8b96), conta "Teste 2" (tema Verde Sálvia, deslocamento de 30 min), a 1440 e a 1024 px. Dados de teste: 2 clientes (uma com telefone, outra sem), 3 atendimentos em 15/12 (09:00 em domicílio, 14:00 no estúdio e 16:00 concluído em domicílio), uma profissional temporária e 7 lançamentos em dezembro: receitas no Pix (ligada ao atendimento), Crédito (com taxa de R$ 2,50), Débito, Dinheiro e uma sem forma; despesas de R$ 15,00 e R$ 25,00.
+
+### A) Reteste da Agenda
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Deslocamento nos horários livres | ✅ Chips "08:00–09:00, 10:15–12:00, 13:00–14:00, 14:45–16:00, 17:15–18:00"; o texto copiado é igual. Marcar às 10:15 foi aceito pelo banco (e apagado em seguida). BUG-034 fechado. |
+| 2 | Atendimento no estúdio | ✅ O livre começa às 14:45, logo no fim do atendimento das 14:00; marcar às 14:45 foi aceito. |
+| 3 | Pausa com equipe e "Todas" | ✅ As 2 colunas com listras e "Pausa" em `rgb(87, 83, 78)`. BUG-035 fechado. |
+| 4 | Cores da Semana | ✅ No Verde Sálvia, o concluído fica azul (`#4A6582`, fundo `#E7EEF5`) e o confirmado na cor do tema. Pelo código (matiz entre 70° e 170°), só o Verde Sálvia entre os 6 temas prontos troca; nos outros o concluído continua verde. |
+
+### B) Financeiro
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Topo | ✅ Exportar e Vender pacote com contorno (fundo branco, borda de 1 px); "+ Lançar despesa" cheio na cor do tema; sem a linha de ações abaixo do título. A 1024 px os 3 cabem à direita. |
+| 2 | Cartões | ✅ Os 4 com ícone. Lucro líquido real com borda na cor do tema. Despesas em `#B91C1C` e lucro positivo em `#15803D`. Com a taxa de R$ 2,50, aparece "já sem R$ 2,50 de taxas" e o lucro desconta a taxa. |
+| 3 | Gráfico | ✅ Barras de 10 px no mês e 28 px na semana; eixo com R$ 25/50/75/100 e 4 linhas tracejadas. Ao passar o mouse, a caixinha mostra "Seg, 14/12", Entradas R$ 85,00 em verde e Saídas R$ 15,00 em vermelho, à direita; no dia 25 ela abre à esquerda. "Hoje" não mostra o gráfico. ❌ O clique com o mouse fecha a caixinha em vez de fixar: BUG-036. |
+| 4 | Tabela | ✅ Os filtros e a busca na mesma linha. A busca acha pela descrição ("esmalte") e pela categoria ("marketing"); o X limpa e volta aos 7; sem resultado aparece "Nada encontrado com essa busca". Valores "+R$" em verde e "−R$" em vermelho. Selos de Pix, Crédito, Débito e Dinheiro com ícone e fundo próprio; sem forma, "—". "Excluir despesa" apagou a despesa de R$ 25,00 (de 7 para 6 lançamentos). A 1024 px a tabela rola para o lado (760 px em 727 px). ❌ A busca pela cliente só acha pelo nome curto: BUG-037. |
+
+Observação (baixa): a 1024 px o texto da busca da tabela aparece cortado ("Buscar cliente ou descriçã").
+
+### C) Clientes
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Busca e filtros | ✅ A 1440 px, a busca à esquerda com 396 px e os filtros à direita na mesma linha, também nas abas "Para chamar de volta" e "Aniversariantes"; a nota "Ajustar prazo" continua abaixo, na aba retorno. ❌ A 1024 px, "Aniversariantes" cai para a segunda linha, e com a ficha aberta o topo quebra: BUG-038. |
+| 2 | Filtros e plano | ⏳ Não testado: precisa de uma conta de teste num plano sem o recurso. |
+| 3 | Coluna Ações | ✅ Os 3 botões com dica (`title`). WhatsApp abre `wa.me/55…`; sem número, fica apagado (opacidade 0,3) e o clique não abre a ficha. Novo agendamento abre com a cliente já escolhida (`?clientId=`). Ver ficha abre o painel ao lado. Os cliques nos botões não abriram a ficha da linha. |
+| 4 | Linhas e ordenação | ✅ A linha muda de cor ao passar o mouse (bem de leve: `rgba(250, 248, 246, 0.8)`). Ordenar por Atendimentos alterna a ordem. Com a ficha aberta, a tabela rola para o lado (a 1440 e a 1024 px). |
+
+### D) Abaixo de 1024 px e celular
+✅ A 900 px, o Financeiro fica sem gráfico e sem a busca da tabela, com o botão "+ Despesa". A 375 px, o Financeiro tem a linha Exportar/Vender pacote e os cartões 2×2 (com a dica das taxas), e Clientes tem a busca, os filtros embaixo dela e o botão flutuante, como antes.
+
+Limpeza: apagados pelo REST os 3 atendimentos, os 6 lançamentos que restavam, a profissional temporária e as 2 clientes de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
