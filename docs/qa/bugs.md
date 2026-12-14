@@ -820,7 +820,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Obtido:** a busca para no mínimo de 200 px, e os botões passam do fim da barra. "Novo agendamento" vai até x 1036 numa janela de 1024 px: fica cortado na borda e o selo N quase some. A 1100 px a busca fica com 240 px e tudo cabe; pela conta, o corte começa abaixo de uns 1060 px. Sem pedidos, cabe a 1024 (busca de 335 px).
 **Causa provável:** o `minWidth: 200` da busca, junto com os três botões de largura fixa (159 + 176 + 210 px mais os espaços), passa da largura útil da barra a 1024 px. Antes de f08d2c2 a busca encolhia até ~180 px.
 **Correção sugerida:** baixar o mínimo da busca (cabe "Buscar cliente" com ~140 px) ou, abaixo de ~1100 px, encurtar os botões: "N pedidos" sem "pelo link", "Link" ou só o ícone, ou esconder o selo N.
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 81946af, 14/12/2026).
 
 ---
 
@@ -1927,5 +1927,41 @@ Web de produção (entry-9b76afbe), conta "Teste 2". Dados de teste: a cliente "
 
 ### Abaixo de 1024 px e no celular
 ✅ A 1023 e a 375 px a barra não aparece; os pedidos ficam na faixa "2 pedidos pelo link aguardando você" da Agenda, como antes. Nada rola para o lado.
+
+Limpeza: apagados pelo REST os 2 pedidos e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
+
+## Reteste do BUG-041: barra de cima a 1024 px com pedidos pelo link (commit 81946af) · 14/12/2026
+Web de produção (entry-f48cb7ff), conta "Teste 2". Dados de teste: a cliente "QA Pedido Link" com 2 pedidos pelo link (16 e 17/12, `pendente`, `source = online`).
+
+### Com 2 pedidos, abaixo de 1200 px
+✅ Medido em Hoje, Agenda, Clientes e Financeiro (iguais nas 4 telas). O texto de exemplo é "Buscar cliente", que cabe inteiro em todas as larguras. A barra aparece como "2 pedidos", o ícone do link e "Novo agendamento N". O último botão fica a 24 px da borda (o padding), nada quebra de linha e nada rola para o lado. **BUG-041 fechado.**
+
+| Largura | Busca | "Novo agendamento" | Selo N |
+|---|---|---|---|
+| 1024 | 353 px | x 791–1000 | x 964–984 |
+| 1060 | 389 px | x 827–1036 | x 1000–1020 |
+| 1100 | 420 px | x 867–1076 | x 1040–1060 |
+| 1199 | 420 px | x 966–1175 | x 1139–1159 |
+
+### A partir de 1200 px
+✅ Com 2 pedidos, nas 4 telas, voltam os textos completos: "Buscar cliente por nome ou telefone", "2 pedidos pelo link" e "Link de agendamento". O botão do link fica sem `title`.
+
+| Largura | Busca | Texto / espaço |
+|---|---|---|
+| 1200 | 340 px | 224 / 264 px |
+| 1280 | 420 px | 224 / 343 px |
+| 1440 | 420 px | 224 / 343 px |
+
+Sem pedidos (depois da limpeza), a 1024 px a busca fica com 420 px, o link só com o ícone e "Novo agendamento" em x 791–1000.
+
+### Botão só com o ícone (1100 px)
+✅ Ao passar o mouse, o botão (`<button>`, focável) tem `title="Copiar link de agendamento"`. A dica do navegador em si não aparece em captura de tela. O leitor de tela lê "Copiar link de agendamento" (árvore de acessibilidade). O clique mostra "Link copiado · Cole no WhatsApp ou na bio do Instagram." e escreve na área de transferência.
+
+### Estreitar e alargar em volta de 1200 px
+✅ Ciclo 1199 → 1200 → 1150 → 1440, sem trocar de tela. Os rótulos, o texto de exemplo e o `title` trocam nos dois sentidos, e a 1440 o `title` sai do botão. Nenhum erro novo no console; os 401 que aparecem são de um carregamento antigo, da rodada deslogada.
+- Observação: ao estreitar, a troca aparece em ~0,1 s. Ao alargar, leva 0,7–0,9 s, e uma leitura feita 600 ms depois ainda pegou o modo estreito. Pode ser a emulação de tamanho do navegador de teste; sem efeito visível para quem usa.
+
+### Não testado
+- Plano sem link (o botão não deve aparecer): precisa de uma conta de teste Free/Básico, que ainda não existe. Pelo código, o botão só é desenhado quando há link (`link ? … : null`), como antes.
 
 Limpeza: apagados pelo REST os 2 pedidos e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
