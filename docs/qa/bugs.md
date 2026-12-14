@@ -689,6 +689,19 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-032 · Baixa · Botões rápidos da tela Hoje não mostram a dica ao passar o mouse
+**Onde:** Computador, tela Hoje, ações de cada atendimento (WhatsApp, Concluir e receber, Detalhes) e botões das listas de aniversariantes e de chamar de volta (commit 70afd84)
+**Passos:**
+1. Em 1440 px, abrir Hoje com algum atendimento do dia.
+2. Passar o mouse sobre o ícone de WhatsApp, Concluir e receber ou Detalhes.
+
+**Esperado:** aparece a dica do navegador com o nome da ação.
+**Obtido:** nenhuma dica. O `QuickAction` passa `title` ao `Pressable`, mas o react-native-web não repassa esse atributo: nenhum elemento da página tem `title` (conferido no DOM; o botão só tem `aria-label`, `role`, `tabindex`, `class` e `type`). Como os botões são só ícones, sem a dica não dá para saber o que cada um faz.
+**Correção sugerida:** usar uma dica própria no hover, ou pôr o `title` num elemento DOM que o react-native-web repasse (por exemplo via `ref` + `setAttribute('title', …)` no web).
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1499,5 +1512,33 @@ Web de produção, conta "Teste 2" (Empresarial) e conta "QA Estúdio" (Intermed
 Limpeza: apagados pelo REST o atendimento de teste e a QA Prof Layout. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", nenhuma profissional e a despesa de R$ 10 em Materiais. Na QA Estúdio nada foi criado.
 
 Observação (baixa, a conferir): logo depois da limpeza, a linha Equipe dos Ajustes da Teste 2 (em 375 px) ainda mostrava "2 profissionais", embora o banco não tenha nenhuma; pode ser o cache local antes de atualizar. Não deu para repetir porque a sessão mudou de conta.
+
+Celular (canal preview): não testado nesta rodada.
+
+## Login em duas colunas e tela Hoje nova (commit 70afd84) · 14/12/2026
+Web de produção. Login fora da conta em 1440 × 900, 1024 × 768, 768/767 e 375 × 812; tela Hoje na conta "Teste 2" (Empresarial, retorno configurado em 20 dias) em 1440 × 900 e 1024 × 768. Dados de teste: 10 clientes "QA …" (7 com aniversário de 14/12 a 21/12, WhatsApp fictício), 8 atendimentos concluídos no passado (de 20 a 49 dias atrás) e 3 hoje (06:30 concluído, 08:00 pendente já começado, 15:00 confirmado da cliente "Bruno", sem telefone).
+
+| # | Caso | Resultado |
+|---|---|---|
+| A1 | Duas colunas a partir de 768 px | ✅ Card branco à esquerda (440 px em 1440; 400 px em 1024; 272 px em 768) com "Bem-vinda de volta", abas, campos e botão; à direita o painel na cor escura do tema, com logo, "Sua agenda cheia…" e o cartão de exemplo. Nada passa da tela. |
+| A2 | Criar conta e Esqueci minha senha | ✅ A aba Criar conta muda o título para "Crie sua conta" e mostra Nome do estúdio e Seu nome; voltar para Entrar desfaz. "Esqueci minha senha" abre a janela com "Enviar link" e Cancelar. |
+| A3 | Entrar | ✅ O usuário entrou na Teste 2 pelo login novo em 1440 px. |
+| A4 | Abaixo de 768 px | ✅ Em 767 px e 375 px volta o layout anterior (logo em cima e formulário). A troca acontece ao mudar a largura, sem recarregar. |
+| A5 | Leitor de tela | ✅ O painel inteiro (logo, frase e cartão) está dentro de um elemento com `aria-hidden="true"` e não tem nada que receba foco. |
+| B1 | Cartões | ✅ Os 4 cartões têm o ícone num círculo de 32 px na cor clara do tema, à direita do rótulo. Com 1 atendimento concluído: "1 concluído". |
+| B2 | Duas colunas | ✅ Em 1440 px, atendimentos com cerca de 2/3 da largura (747 px) e coluna lateral com 1/3 (393 px). Em 1024 px nada passa da tela; ver observação (a). |
+| B3 | Ações dos atendimentos | ✅ 08:00 pendente já começado (cliente com telefone): WhatsApp, Concluir e receber e Detalhes. 06:30 concluído e 15:00 confirmado ainda não começado (cliente sem telefone): só Detalhes. Detalhes, Concluir e receber e o clique na linha abrem `/agendamento/<id>` do atendimento certo. O WhatsApp abre `wa.me` com "Olá, QA!" sem abrir o atendimento. ❌ A dica ao passar o mouse não aparece: BUG-032. |
+| B4 | Coluna lateral | ✅ "Agora" com "Bruno (você) · Livre agora · próximo às 15:00" e "Abrir a agenda do dia", que abre a Agenda de hoje. |
+| B5 | Aniversariantes da semana | ✅ "Hoje · 36 anos", "Amanhã · 36 anos", "16/12 · 36 anos", 17/12 e 18/12: no máximo 5, em ordem. Tirando o nascimento das duas primeiras, entram 16/12, 17/12, 18/12 e 20/12 (daqui a 6 dias); 21/12 (daqui a 7) não entra. "Mandar parabéns" abre o WhatsApp com o modelo de aniversário preenchido ("Feliz aniversário, QA! … aqui no Teste 2"). O nome abre a ficha da cliente. Sem aniversários: "Nenhum aniversário nos próximos 7 dias." |
+| B6 | Clientes para chamar de volta | ✅ "Ver todas (7)" e as 5 mais antigas ("Há 49 dias · Manicure" até "Há 30 dias · Manicure"); a cliente com o último atendimento há exatamente 20 dias fica de fora e a de 21 dias entra na contagem. O botão abre o WhatsApp com o modelo de reativação ("… Já faz 49 dias desde o seu último manicure …"). "Ver todas" abre Clientes; ver observação (b). Sem nenhuma: "Nenhuma cliente sumida há mais de 20 dias." |
+
+Limpeza: apagados pelo REST os 11 atendimentos e as 10 clientes de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", nenhuma profissional e a despesa de R$ 10 em Materiais. A linha Equipe dos Ajustes voltou a mostrar "Cadastrar".
+
+Observações (baixas):
+- (a) Em 1024 px, no atendimento com 3 ações o nome da cliente fica cortado com reticências ("QA Hoje …"), e o rótulo "Atendimentos hoje" quebra em 2 linhas.
+- (b) "Ver todas (7)" abre Clientes na aba Todas; seria mais direto abrir já em "Para chamar de volta".
+- (c) Em 768 px o card do login fica estreito (272 px, título em 2 linhas) e o painel da direita ocupa mais da metade da tela.
+- (d) Ao recarregar, o app mostra por alguns segundos os dados guardados no aparelho (atendimentos e clientes já apagados) antes de atualizar. Isso explica o "2 profissionais" da seção anterior, que já voltou para "Cadastrar".
+- (e) Na primeira vez, depois de sair da conta, o login continuou no layout antigo ao alargar para 1440 px. Não se repetiu depois de recarregar nem saindo de novo; provavelmente a aba ainda estava com a versão anterior ao deploy.
 
 Celular (canal preview): não testado nesta rodada.
