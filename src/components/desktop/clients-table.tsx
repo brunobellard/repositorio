@@ -2,7 +2,8 @@
 // Clicar no título da coluna ordena; clicar na linha abre a ficha ao lado.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { type ComponentProps } from 'react';
+import { Linking, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
 
 import { Avatar } from '@/components/ui';
 import { formatDateShort } from '@/lib/dates';
@@ -55,15 +56,57 @@ function Head({
   );
 }
 
+/** Rolagem lateral só no navegador, se a janela ficar estreita demais para a tabela */
+const SCROLL_X = { overflowX: 'auto' } as unknown as ViewStyle;
+
+/** Dica ao passar o mouse (o react-native-web não repassa `title`: vai direto no elemento) */
+const tooltip = (text: string) => (el: unknown) => {
+  const node = el as { setAttribute?: (k: string, v: string) => void } | null;
+  node?.setAttribute?.('title', text);
+};
+
+function RowAction({
+  icon,
+  label,
+  color = colors.ink,
+  bg = 'transparent',
+  disabled,
+  onPress,
+}: {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  color?: string;
+  bg?: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      ref={tooltip(label)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{ backgroundColor: bg }}
+      className={`ml-1 h-8 w-8 items-center justify-center rounded-full border border-line hover:border-primary ${disabled ? 'opacity-30' : ''}`}>
+      <Ionicons name={icon} size={15} color={color} />
+    </Pressable>
+  );
+}
+
 export function ClientsTable({
   rows,
   selectedId,
   onOpen,
+  onNewAppointment,
   empty,
 }: {
   rows: ClientRowData[];
   selectedId: string | null;
   onOpen: (id: string) => void;
+  /** Novo agendamento já com a cliente escolhida */
+  onNewAppointment: (id: string) => void;
   empty: React.ReactNode;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'nome', asc: true });
@@ -83,6 +126,8 @@ export function ClientsTable({
   if (!rows.length) return <>{empty}</>;
   return (
     <View className="flex-1 overflow-hidden rounded-card border border-line bg-surface">
+      <View style={[{ flex: 1 }, SCROLL_X]}>
+      <View style={{ flex: 1, minWidth: 900 }}>
       <View className="flex-row items-center border-b border-line bg-bg px-4 py-2.5">
         <Head label="Nome" flex={2.4} sortKey="nome" sort={sort} onSort={onSort} />
         <Head label="WhatsApp" flex={1.5} sort={sort} onSort={onSort} />
@@ -90,6 +135,9 @@ export function ClientsTable({
         <Head label="Atendimentos" flex={1.1} sortKey="atendimentos" sort={sort} onSort={onSort} right />
         <Head label="Saldo" flex={1.2} sortKey="saldo" sort={sort} onSort={onSort} right />
         <Head label="Aniversário" flex={1} sort={sort} onSort={onSort} right />
+        <View style={{ width: 124, alignItems: 'flex-end' }}>
+          <Text className="text-[11px] font-semibold uppercase tracking-wider text-muted">Ações</Text>
+        </View>
       </View>
       <ScrollView>
         {sorted.map((r, i) => {
@@ -102,7 +150,7 @@ export function ClientsTable({
               accessibilityRole="button"
               accessibilityLabel={`Abrir ficha de ${c.name}`}
               onPress={() => onOpen(c.id)}
-              className={`flex-row items-center px-4 py-2.5 hover:bg-bg ${i ? 'border-t border-line' : ''} ${on ? 'bg-primary-soft' : ''}`}>
+              className={`flex-row items-center px-4 py-2.5 hover:bg-bg/80 ${i ? 'border-t border-line' : ''} ${on ? 'bg-primary-soft' : ''}`}>
               <View style={{ flex: 2.4 }} className="flex-row items-center pr-2">
                 <Avatar name={c.name} size={30} />
                 <Text numberOfLines={1} className="ml-2.5 flex-1 text-[14px] font-medium text-ink">
@@ -126,10 +174,28 @@ export function ClientsTable({
               <Text style={{ flex: 1 }} className="text-right text-[13px] text-muted">
                 {bd && bm ? `${bd}/${bm}` : '—'}
               </Text>
+              {/* Atalhos do dia a dia, sem abrir a ficha */}
+              <View style={{ width: 124 }} className="flex-row justify-end">
+                <RowAction
+                  icon="logo-whatsapp"
+                  label={c.whatsapp ? 'Abrir WhatsApp' : 'Sem WhatsApp cadastrado'}
+                  color="#1C7A4B"
+                  bg="#E7F5EC"
+                  disabled={!c.whatsapp}
+                  onPress={() => {
+                    const digits = (c.whatsapp ?? '').replace(/\D/g, '');
+                    Linking.openURL(`https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}`);
+                  }}
+                />
+                <RowAction icon="calendar-outline" label="Novo agendamento" onPress={() => onNewAppointment(c.id)} />
+                <RowAction icon="person-outline" label="Ver ficha, histórico e pacotes" onPress={() => onOpen(c.id)} />
+              </View>
             </Pressable>
           );
         })}
       </ScrollView>
+      </View>
+      </View>
     </View>
   );
 }

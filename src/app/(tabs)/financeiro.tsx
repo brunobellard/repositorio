@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { ExportFinanceSheet } from '@/components/export-sheets';
@@ -28,6 +28,8 @@ function Stat({
   hint,
   count,
   wide,
+  icon,
+  highlight,
 }: {
   label: string;
   value: number;
@@ -37,9 +39,35 @@ function Stat({
   count?: boolean;
   /** Computador: quatro cartões numa linha */
   wide?: boolean;
+  /** Computador: ícone discreto ao lado do rótulo */
+  icon?: ComponentProps<typeof Ionicons>['name'];
+  /** Computador: cartão em destaque (borda no tom do tema) */
+  highlight?: boolean;
 }) {
+  if (wide) {
+    return (
+      <View
+        className={`mb-3 flex-1 rounded-card border bg-surface p-4 ${highlight ? 'border-primary' : 'border-line'}`}
+        style={highlight ? { borderWidth: 1.5 } : undefined}>
+        <View className="flex-row items-center">
+          {icon ? (
+            <View className="mr-2 h-7 w-7 items-center justify-center rounded-full bg-primary-soft">
+              <Ionicons name={icon} size={15} color={colors.primaryDark} />
+            </View>
+          ) : null}
+          <Text className="flex-1 text-[13px] text-muted">{label}</Text>
+        </View>
+        <Text
+          className="mt-2 text-[22px] font-bold"
+          style={{ color: tone === 'neg' ? '#B91C1C' : tone === 'pos' ? '#15803D' : colors.ink }}>
+          {count ? value : formatBRL(value)}
+        </Text>
+        {hint ? <Text className="mt-0.5 text-[12px] text-muted">{hint}</Text> : null}
+      </View>
+    );
+  }
   return (
-    <Card className={`mb-3 ${wide ? 'flex-1' : 'w-[48%]'}`}>
+    <Card className="mb-3 w-[48%]">
       <Text className="text-xs text-muted">{label}</Text>
       <Text
         className="mt-1 text-lg font-bold"
@@ -125,8 +153,37 @@ export default function FinanceiroScreen() {
       <ScreenTitle
         title="Financeiro"
         subtitle={`${MONTHS[monthStart.getMonth()]} de ${monthStart.getFullYear()}`}
+        right={
+          desktop ? (
+            // Computador: ações no topo à direita; a principal em destaque
+            <View className="flex-row items-center gap-2">
+              <Pressable accessibilityRole="button"
+                onPress={() => requireFeature(access.hasExport, 'export') && setExporting(true)}
+                accessibilityLabel="Exportar relatório"
+                className="flex-row items-center rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-bg active:opacity-70">
+                <Ionicons name="download-outline" size={14} color={colors.ink} />
+                <Text className="ml-1 text-[13px] font-semibold text-ink">Exportar</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                onPress={() => requireFeature(access.hasPackages, 'packages') && router.push('/pacote/novo')}
+                accessibilityLabel="Vender pacote"
+                className="flex-row items-center rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-bg active:opacity-70">
+                <Ionicons name="ticket-outline" size={14} color={colors.ink} />
+                <Text className="ml-1 text-[13px] font-semibold text-ink">Vender pacote</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                onPress={() => router.push('/financeiro/despesa')}
+                accessibilityLabel="Lançar despesa"
+                className="flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80">
+                <Ionicons name="add" size={15} color={colors.onPrimary} />
+                <Text className="ml-1 text-[13px] font-semibold text-on-primary">Lançar despesa</Text>
+              </Pressable>
+            </View>
+          ) : undefined
+        }
       />
       {/* Ações numa linha própria: no topo, ao lado do título, quebravam "Financeiro" em 375 px */}
+      {desktop ? null : (
       <View className="-mt-1 mb-2 flex-row gap-2 px-5">
         <Pressable accessibilityRole="button"
           onPress={() => requireFeature(access.hasExport, 'export') && setExporting(true)}
@@ -142,16 +199,8 @@ export default function FinanceiroScreen() {
           <Ionicons name="ticket-outline" size={14} color={colors.ink} />
           <Text className="ml-1 text-[13px] font-semibold text-ink">Vender pacote</Text>
         </Pressable>
-        {desktop ? (
-          <Pressable accessibilityRole="button"
-            onPress={() => router.push('/financeiro/despesa')}
-            accessibilityLabel="Lançar despesa"
-            className="flex-row items-center rounded-full border border-line bg-surface px-3 py-1.5 active:opacity-70">
-            <Ionicons name="remove-circle-outline" size={14} color={colors.ink} />
-            <Text className="ml-1 text-[13px] font-semibold text-ink">Lançar despesa</Text>
-          </Pressable>
-        ) : null}
       </View>
+      )}
       <ExportFinanceSheet visible={exporting} onClose={() => setExporting(false)} />
       {loading ? (
         <FinanceSkeleton />
@@ -203,16 +252,18 @@ export default function FinanceiroScreen() {
         ) : null}
 
         <View className={desktop ? 'flex-row gap-3' : 'flex-row flex-wrap justify-between'}>
-          <Stat wide={desktop} label={`Faturamento ${periodLabel}`} value={income} />
-          <Stat wide={desktop} label={`Despesas ${periodLabel}`} value={expense} tone="neg" />
+          <Stat wide={desktop} icon="trending-up-outline" label={`Faturamento ${periodLabel}`} value={income} />
+          <Stat wide={desktop} icon="trending-down-outline" label={`Despesas ${periodLabel}`} value={expense} tone="neg" />
           <Stat
             wide={desktop}
+            icon="wallet-outline"
+            highlight
             label="Lucro líquido real"
             value={net}
             tone={net >= 0 ? 'pos' : 'neg'}
             hint={fees ? `já sem ${formatBRL(fees)} de taxas` : undefined}
           />
-          <Stat wide={desktop} label="Atendimentos pagos" value={served} count />
+          <Stat wide={desktop} icon="checkmark-done-outline" label="Atendimentos pagos" value={served} count />
         </View>
 
         {desktop ? (

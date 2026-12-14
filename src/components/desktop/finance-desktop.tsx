@@ -1,20 +1,31 @@
 // Computador, Financeiro: gráfico do período e tabela de transações com filtro.
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { type ComponentProps, useState } from 'react';
+import { Pressable, Text, TextInput, View, type ViewStyle } from 'react-native';
 
 import { Card, EmptyState } from '@/components/ui';
 import { addDays, formatDateShort, formatTime, startOfDay, WEEKDAYS_SHORT } from '@/lib/dates';
-import { formatBRL } from '@/lib/format';
+import { formatBRL, normalize } from '@/lib/format';
 import { colors, paymentLabels } from '@/theme/colors';
-import type { Transaction } from '@/types';
+import type { PaymentMethod, Transaction } from '@/types';
 
-const GREEN = '#4A7356';
-const RED = '#B2474F';
-const CHART_HEIGHT = 160;
+const GREEN = '#15803D';
+const RED = '#B91C1C';
+const CHART_HEIGHT = 180;
+/** Rótulos do eixo dos valores: R$ 1,2 mil, R$ 350 */
+const short = (v: number) =>
+  v >= 1000 ? `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `R$ ${Math.round(v)}`;
+/** Escala "redonda" para a grade: 1, 2, 2,5 ou 5 × 10ⁿ acima do maior valor */
+function niceMax(v: number) {
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
 
-/** Barras por dia: o que entrou (verde) e o que saiu (vermelho) */
+/** Barras por dia: o que entrou (verde) e o que saiu (vermelho). Passar o mouse (ou tocar) mostra o dia. */
 export function FinanceChart({ transactions, from, to }: { transactions: Transaction[]; from: Date; to: Date }) {
+  const [hover, setHover] = useState<number | null>(null);
   const days: Date[] = [];
   for (let d = startOfDay(from); d < to && days.length < 31; d = addDays(d, 1)) days.push(d);
   if (days.length < 2) return null;
@@ -32,9 +43,14 @@ export function FinanceChart({ transactions, from, to }: { transactions: Transac
     };
   });
   const top = Math.max(0, ...totals.map((t) => Math.max(t.income, t.expense)));
-  const max = Math.max(1, top);
+  const max = niceMax(top);
   const todayMs = startOfDay(new Date()).getTime();
   const few = days.length <= 7;
+  // Barras mais grossas no espaço largo: semana 28 px, mês 10 px (cada uma)
+  const barWidth = few ? 28 : 10;
+  const grid = [1, 0.75, 0.5, 0.25];
+  const tip = hover !== null ? totals[hover] : null;
+  const AXIS = 64;
 
   return (
     <Card className="mb-4">
@@ -45,53 +61,144 @@ export function FinanceChart({ transactions, from, to }: { transactions: Transac
         <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: RED, marginRight: 6 }} />
         <Text className="text-[12px] text-muted">Saídas</Text>
       </View>
-      <View style={{ height: CHART_HEIGHT }} className="flex-row items-end border-b border-line">
-        {totals.map((t) => (
-          <View
-            key={t.day.toISOString()}
-            accessible
-            accessibilityLabel={`${formatDateShort(t.day.toISOString())}: entrou ${formatBRL(t.income)}, saiu ${formatBRL(t.expense)}`}
-            className="flex-1 flex-row items-end justify-center"
-            style={{ height: '100%', gap: 2 }}>
+      <View className="flex-row">
+        {/* Eixo dos valores */}
+        <View style={{ width: AXIS, height: CHART_HEIGHT }}>
+          {top
+            ? grid.map((g) => (
+                <Text
+                  key={g}
+                  style={{ position: 'absolute', top: (1 - g) * CHART_HEIGHT - 7, right: 8 }}
+                  className="text-[10px] text-muted">
+                  {short(g * max)}
+                </Text>
+              ))
+            : null}
+        </View>
+        <View style={{ flex: 1, height: CHART_HEIGHT }} className="border-b border-line">
+          {/* Grade tracejada bem suave */}
+          {grid.map((g) => (
             <View
+              key={g}
+              pointerEvents="none"
               style={{
-                width: few ? 18 : 6,
-                height: t.income ? Math.max(2, (t.income / max) * CHART_HEIGHT) : 0,
-                backgroundColor: GREEN,
-                borderTopLeftRadius: 3,
-                borderTopRightRadius: 3,
-                opacity: t.day.getTime() > todayMs ? 0.35 : 1,
+                position: 'absolute',
+                top: (1 - g) * CHART_HEIGHT,
+                left: 0,
+                right: 0,
+                borderTopWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: colors.line,
               }}
             />
-            <View
-              style={{
-                width: few ? 18 : 6,
-                height: t.expense ? Math.max(2, (t.expense / max) * CHART_HEIGHT) : 0,
-                backgroundColor: RED,
-                borderTopLeftRadius: 3,
-                borderTopRightRadius: 3,
-              }}
-            />
+          ))}
+          <View style={{ flex: 1 }} className="flex-row items-end">
+            {totals.map((t, i) => (
+              <Pressable
+                key={t.day.toISOString()}
+                accessibilityLabel={`${formatDateShort(t.day.toISOString())}: entrou ${formatBRL(t.income)}, saiu ${formatBRL(t.expense)}`}
+                onHoverIn={() => setHover(i)}
+                onHoverOut={() => setHover((h) => (h === i ? null : h))}
+                onPress={() => setHover((h) => (h === i ? null : i))}
+                className="flex-1 flex-row items-end justify-center rounded-t-md"
+                style={{ height: '100%', gap: 2, backgroundColor: hover === i ? 'rgba(120, 100, 105, 0.06)' : undefined }}>
+                <View
+                  style={{
+                    width: barWidth,
+                    maxWidth: '45%',
+                    height: t.income ? Math.max(2, (t.income / max) * CHART_HEIGHT) : 0,
+                    backgroundColor: GREEN,
+                    borderTopLeftRadius: 3,
+                    borderTopRightRadius: 3,
+                    opacity: t.day.getTime() > todayMs ? 0.35 : 1,
+                  }}
+                />
+                <View
+                  style={{
+                    width: barWidth,
+                    maxWidth: '45%',
+                    height: t.expense ? Math.max(2, (t.expense / max) * CHART_HEIGHT) : 0,
+                    backgroundColor: RED,
+                    borderTopLeftRadius: 3,
+                    borderTopRightRadius: 3,
+                  }}
+                />
+              </Pressable>
+            ))}
           </View>
-        ))}
+          {/* Dica flutuante: data, entradas e saídas do dia */}
+          {tip && hover !== null ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 4,
+                left: `${((hover + 0.5) / totals.length) * 100}%`,
+                transform: [{ translateX: hover > totals.length / 2 ? -172 : 12 }],
+                width: 160,
+                boxShadow: '0 6px 18px rgba(42, 35, 38, 0.14)',
+              }}
+              className="rounded-xl border border-line bg-surface px-3 py-2">
+              <Text className="mb-1 text-[12px] font-semibold text-ink">
+                {WEEKDAYS_SHORT[tip.day.getDay()]}, {formatDateShort(tip.day.toISOString())}
+              </Text>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[12px] text-muted">Entradas</Text>
+                <Text style={{ color: GREEN }} className="text-[12px] font-semibold">
+                  {formatBRL(tip.income)}
+                </Text>
+              </View>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[12px] text-muted">Saídas</Text>
+                <Text style={{ color: RED }} className="text-[12px] font-semibold">
+                  {formatBRL(tip.expense)}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
       </View>
-      <View className="mt-1 flex-row">
+      <View className="mt-1 flex-row" style={{ paddingLeft: AXIS }}>
         {totals.map((t, i) => (
           <Text
             key={t.day.toISOString()}
-            className={`flex-1 text-center text-[10px] ${t.day.getTime() === todayMs ? 'font-bold text-ink' : 'text-muted'}`}>
+            className={`flex-1 text-center text-[11px] ${t.day.getTime() === todayMs ? 'font-bold text-ink' : 'text-muted'}`}>
             {few ? `${WEEKDAYS_SHORT[t.day.getDay()]} ${t.day.getDate()}` : i % 3 === 0 || t.day.getTime() === todayMs ? t.day.getDate() : ''}
           </Text>
         ))}
       </View>
       <Text className="mt-2 text-[11px] text-muted">
-        {top ? `Maior valor num dia: ${formatBRL(top)}` : 'Nenhuma movimentação no período'}
+        {top ? 'Passe o mouse (ou toque) numa barra para ver o dia' : 'Nenhuma movimentação no período'}
       </Text>
     </Card>
   );
 }
 
 type Kind = 'todas' | 'receita' | 'despesa';
+
+/** Selo da forma de pagamento: cor suave para bater o olho */
+const METHOD_STYLE: Record<PaymentMethod, { bg: string; fg: string; icon: ComponentProps<typeof Ionicons>['name'] }> = {
+  pix: { bg: '#E6F4F1', fg: '#0F6B5C', icon: 'flash-outline' },
+  credito: { bg: '#EEF0FA', fg: '#3F4C8A', icon: 'card-outline' },
+  debito: { bg: '#F3EEF8', fg: '#6A4B8A', icon: 'card-outline' },
+  dinheiro: { bg: '#EEF5E9', fg: '#3F6B2E', icon: 'cash-outline' },
+};
+
+function MethodBadge({ method }: { method?: PaymentMethod | null }) {
+  if (!method) return <Text className="text-[13px] text-muted">—</Text>;
+  const m = METHOD_STYLE[method];
+  return (
+    <View style={{ backgroundColor: m.bg }} className="flex-row items-center self-start rounded-full px-2 py-0.5">
+      <Ionicons name={m.icon} size={11} color={m.fg} />
+      <Text style={{ color: m.fg }} className="ml-1 text-[11px] font-semibold">
+        {paymentLabels[method]}
+      </Text>
+    </View>
+  );
+}
+
+/** Rolagem lateral só no navegador, se a janela ficar estreita demais para a tabela */
+const SCROLL_X = { overflowX: 'auto' } as unknown as ViewStyle;
 
 function Head({ children, flex, right }: { children: string; flex: number; right?: boolean }) {
   return (
@@ -114,7 +221,13 @@ export function TransactionsTable({
   emptyText: string;
 }) {
   const [kind, setKind] = useState<Kind>('todas');
-  const list = kind === 'todas' ? transactions : transactions.filter((t) => t.type === kind);
+  const [query, setQuery] = useState('');
+  const q = normalize(query.trim());
+  const list = transactions.filter(
+    (t) =>
+      (kind === 'todas' || t.type === kind) &&
+      (!q || normalize(`${t.description ?? ''} ${t.category} ${clientOf(t) ?? ''}`).includes(q)),
+  );
   const chip = (k: Kind, label: string) => (
     <Pressable
       key={k}
@@ -135,11 +248,29 @@ export function TransactionsTable({
         {chip('todas', 'Todas')}
         {chip('receita', 'Entradas')}
         {chip('despesa', 'Saídas')}
+        {/* Busca rápida por cliente ou descrição, na mesma linha dos filtros */}
+        <View className="ml-2 flex-1 flex-row items-center rounded-full border border-line bg-bg px-3" style={{ maxWidth: 320 }}>
+          <Ionicons name="search" size={14} color={colors.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar cliente ou descrição"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel="Buscar cliente ou descrição"
+            className="flex-1 px-2 py-1.5 text-[13px] text-ink"
+          />
+          {query ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Limpar busca" onPress={() => setQuery('')} hitSlop={6}>
+              <Ionicons name="close-circle" size={15} color={colors.muted} />
+            </Pressable>
+          ) : null}
+        </View>
         <View className="flex-1" />
-        <Text className="text-[12px] text-muted">{list.length} no período</Text>
+        <Text className="ml-3 text-[12px] text-muted">{list.length} no período</Text>
       </View>
       {list.length ? (
-        <>
+        <View style={SCROLL_X}>
+        <View style={{ minWidth: 760 }}>
           <View className="flex-row bg-bg px-4 py-2">
             <Head flex={1.1}>Data</Head>
             <Head flex={2.2}>Descrição</Head>
@@ -167,12 +298,12 @@ export function TransactionsTable({
                 <Text style={{ flex: 1.2 }} numberOfLines={1} className="pr-2 text-[13px] text-muted">
                   {t.category}
                 </Text>
-                <Text style={{ flex: 1.1 }} numberOfLines={1} className="text-[13px] text-muted">
-                  {t.paymentMethod ? paymentLabels[t.paymentMethod] : '—'}
-                </Text>
+                <View style={{ flex: 1.1 }}>
+                  <MethodBadge method={t.paymentMethod} />
+                </View>
                 <View style={{ flex: 1.2 }}>
                   <Text className="text-right text-[13px] font-semibold" style={{ color: income ? GREEN : RED }}>
-                    {income ? '+' : '−'} {formatBRL(t.amount)}
+                    {income ? '+' : '−'}{formatBRL(t.amount)}
                   </Text>
                   {income && t.feeAmount > 0 ? (
                     <Text className="text-right text-[11px] text-muted">líquido {formatBRL(t.netAmount)}</Text>
@@ -193,10 +324,11 @@ export function TransactionsTable({
               </View>
             );
           })}
-        </>
+        </View>
+        </View>
       ) : (
         <View className="py-6">
-          <EmptyState icon="receipt-outline" text={emptyText} />
+          <EmptyState icon="receipt-outline" text={q ? 'Nada encontrado com essa busca' : emptyText} />
         </View>
       )}
     </Card>

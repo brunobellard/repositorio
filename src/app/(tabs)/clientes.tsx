@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 
 import { ExportClientsSheet } from '@/components/export-sheets';
 import { ClientsSkeleton } from '@/components/skeleton';
@@ -191,10 +191,8 @@ export default function ClientesScreen() {
       index === 0 ? 'rounded-t-card' : 'border-t border-line'
     } ${index === length - 1 ? 'rounded-b-card' : ''}`;
 
-  const header = (
-    <View>
-      {/* Em telas estreitas o 3º filtro ficava cortado: quebra em mais de uma linha */}
-      <View className="flex-row flex-wrap pb-1">
+  const chips = (
+      <View className={desktop ? 'flex-row flex-wrap justify-end' : 'flex-row flex-wrap pb-1'}>
         <FilterChip label="Todas" active={filter === 'todas'} onPress={() => setFilter('todas')} />
         <FilterChip
           label="Para chamar de volta"
@@ -209,6 +207,31 @@ export default function ClientesScreen() {
           onPress={() => requireFeature(access.hasRetentionCRM, 'retentionCRM') && setFilter('aniversario')}
         />
       </View>
+  );
+  // Computador: busca à esquerda e filtros à direita, na mesma linha
+  const searchBar = desktop ? (
+    <View className="mx-5 mb-2 flex-row items-start gap-4">
+      <View className="flex-1 flex-row items-center rounded-2xl border border-line bg-surface px-3" style={{ maxWidth: 440 }}>
+        <Ionicons name="search" size={18} color={colors.muted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Buscar por nome ou telefone"
+          placeholderTextColor={colors.muted}
+          accessibilityLabel="Buscar por nome ou telefone"
+          className="flex-1 px-2 py-2.5 text-[15px] text-ink"
+        />
+      </View>
+      <View className="flex-1">{chips}</View>
+    </View>
+  ) : (
+    <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
+  );
+
+  const header = (
+    <View>
+      {/* Em telas estreitas o 3º filtro ficava cortado: quebra em mais de uma linha */}
+      {desktop ? null : chips}
       {filter === 'retorno' ? (
         <Text className="mb-3 text-[12px] leading-4 text-muted">
           Sem atendimento há mais de {profile.recallDays} dias e sem horário marcado.{' '}
@@ -247,7 +270,7 @@ export default function ClientesScreen() {
       <Screen>
         <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={titleActions} />
         <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
-        <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
+        {searchBar}
         <FlatList
           data={list}
           keyExtractor={(r) => r.client.id}
@@ -295,7 +318,7 @@ export default function ClientesScreen() {
       <Screen>
         <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={titleActions} />
         <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
-        <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
+        {searchBar}
         <FlatList
           data={list}
           keyExtractor={(b) => b.client.id}
@@ -339,7 +362,7 @@ export default function ClientesScreen() {
     <Screen>
       <ScreenTitle title="Clientes" subtitle={`${clients.length} cadastradas`} right={titleActions} />
       <ExportClientsSheet visible={exporting} onClose={() => setExporting(false)} />
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar por nome ou telefone" />
+      {searchBar}
       {desktop ? (
         <View className="flex-1 px-5 pb-5">
           {header}
@@ -347,6 +370,7 @@ export default function ClientesScreen() {
             rows={tableRows.filter((r) => matches(r.client))}
             selectedId={selectedId}
             onOpen={open}
+            onNewAppointment={(id) => router.push({ pathname: '/agendamento/novo', params: { clientId: id } })}
             empty={
               <EmptyState
                 icon="people-outline"
