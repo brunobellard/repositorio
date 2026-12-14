@@ -824,6 +824,34 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-042 · Baixa · Financeiro: voltar ao período traz de volta o filtro antigo
+**Onde:** Financeiro, filtros da lista (commit e2f9274), no computador e no celular
+**Passos:**
+1. Em "Este mês" (dezembro), ligar o filtro Pix.
+2. Ir para "Esta semana", ou para o mês anterior.
+3. Voltar para "Este mês", ou para dezembro.
+
+**Esperado:** trocar de período limpa os filtros; ao voltar, a lista aparece inteira.
+**Obtido:** no outro período a lista aparece sem filtro, mas ao voltar o filtro Pix reaparece: "Pagamento · 1" no computador, "Filtrar · 1" no celular, com o selo e "7 transações · +R$ 508,00". Os selos ficam à vista, então ninguém é enganado, mas não é o que foi pedido.
+**Causa provável:** `financeiro.tsx` guarda `{ key: periodKey, f }` e só esconde o filtro quando a chave muda (`filterState.key === periodKey ? … : EMPTY`). Quando a chave volta a ser a mesma, o filtro guardado volta junto.
+**Correção sugerida:** zerar o estado quando o período muda (por exemplo, guardar o filtro vazio ao trocar de período, ou um efeito em `periodKey`).
+**Status:** aberto.
+
+---
+
+## BUG-043 · Média · Financeiro no computador: a lista "Serviço ▾" sai pela parte de baixo da tela
+**Onde:** Financeiro no computador, botão "Serviço ▾" da tabela (commit e2f9274), janela de 1024×768
+**Passos:**
+1. Ter 9 serviços diferentes no mês (com os dados de exemplo já dá).
+2. A 1024×768, abrir "Serviço ▾" com o botão na metade de baixo da tela (no teste, o botão terminava em y 467).
+
+**Esperado:** a lista cabe na tela, ou rola dentro dela até o último item.
+**Obtido:** a lista abre para baixo, com altura máxima de 360 px, e vai de y 473 a 833 numa janela de 768 px. Rolando a lista até o fim, "Pedicure (1)" fica em y 772–810, abaixo da borda. A página atrás não rola com a lista aberta, então o último serviço não pode ser marcado sem fechar, rolar a página e abrir de novo. A 1440×900, com o botão em y 533, cabe (último item até y 876).
+**Correção sugerida:** limitar a altura da lista ao espaço até o fim da janela (`innerHeight − topo − margem`) ou abrir para cima quando não couber embaixo.
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1965,3 +1993,28 @@ Sem pedidos (depois da limpeza), a 1024 px a busca fica com 420 px, o link só c
 - Plano sem link (o botão não deve aparecer): precisa de uma conta de teste Free/Básico, que ainda não existe. Pelo código, o botão só é desenhado quando há link (`link ? … : null`), como antes.
 
 Limpeza: apagados pelo REST os 2 pedidos e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
+
+## Filtros do Financeiro por forma de pagamento e serviço (commit e2f9274) · 14/12/2026
+Web de produção (entry-7210d732), conta "Teste 2". A conta já tinha os dados de exemplo do app (carregados hoje às 18:08, `is_example`, não criados pelo QA): 10 receitas de dezembro com Pix, Crédito, Débito e Dinheiro, duas com 2 serviços ("Manicure + Pedicure" e "Esmaltação em gel + Nail art (por unha)"). Foram mantidas. Dados criados pelo QA: a cliente "QA Financeiro", a venda de pacote "QA Pacote Manicure" (R$ 120, Crédito) e 2 despesas (R$ 50 Aluguel no Pix; R$ 20 Materiais sem forma). Dezembro ficou com 13 transações e saldo +R$ 963,00.
+
+### A. Computador (1440 e 1024 px)
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Botões e listas | ✅ "Pagamento ▾" e "Serviço ▾" ficam depois da busca. Cada lista abre logo abaixo do botão, com as contagens certas: Pix (7), Crédito (3), Débito (1), Dinheiro (1); 9 serviços, com Esmaltação em gel (3) e Design com henna (2) primeiro. Só aparece o que existe no período; o pacote de Manicure não conta como serviço. Fecham com clique fora, com o X e com Esc. Observação: o clique fora também chega ao que está embaixo (abriu a dica do gráfico). |
+| 2 | Combinações | ✅ Crédito + Débito: 4 transações, +R$ 400,00 (inclui o pacote). "Esmaltação em gel": 3 transações, +R$ 218,00, inclusive "Esmaltação em gel + Nail art"; o pacote e as despesas somem. Esmaltação + Pix: 2 transações, +R$ 148,00. |
+| 3 | Botão ativo e selos | ✅ "Pagamento · 2" e "Serviço · 1", coloridos. Os selos ficam numa linha embaixo, e o ✕ tira só aquele filtro (tirar Esmaltação deixou só Pix). "Limpar filtros" tira todos e volta para 13 transações. |
+| 4 | Resumo à direita | ✅ Pix: 7, +R$ 508,00. Pix + Saídas: 1, −R$ 50,00. Pix + Entradas: 6, +R$ 558,00. Pix + busca "Fernanda": 2, +R$ 148,00. Todas as contas conferem. |
+| 5 | Cartões, período e vazio | ✅ Os cartões (R$ 1.033,00 / R$ 70,00 / R$ 945,14 / 10) e o gráfico não mudam com nenhum filtro. Pix + busca "Juliana", que pagou em dinheiro: "0 transações · R$ 0,00" e "Nada encontrado com esses filtros". ❌ Trocar de período esconde o filtro, mas ao voltar ele reaparece: **BUG-042**. |
+| 6 | 1024 px | ✅ A linha de cima quebra em duas: "Transações · Todas/Entradas/Saídas · busca · Pagamento" e, embaixo, "Serviço" e o resumo. Nada é cortado e nada rola para o lado. A lista de 9 serviços rola dentro dela (305 de 414 px). ❌ Com o botão na metade de baixo da tela, a lista sai pela borda de baixo e o último serviço fica inalcançável: **BUG-043**. |
+
+### B. Celular (375 px, web)
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Folha "Filtrar" | ✅ O botão fica abaixo de "Transações". A folha "Filtrar transações" mostra "Forma de pagamento" e "Serviço", com as mesmas contagens. "Ver N transações" acompanha a seleção (13 → 3 → 4 → 0) e fecha a folha. "Limpar" só aparece com filtro ligado, tira tudo e some. |
+| 2 | Com filtro | ✅ "Filtrar · 2" colorido, selos Crédito ✕ e Débito ✕, "Limpar filtros" e "4 transações · +R$ 400,00" acima da lista. O ✕ de Crédito deixa "1 transação · +R$ 70,00". Dinheiro + Esmaltação: "0 transações · R$ 0,00" e "Nada encontrado com esses filtros". |
+| 3 | Cartões e período | ✅ Os cartões ficam com o mês inteiro. ❌ Mesmo BUG-042: ao voltar de "Esta semana" ou de novembro, o filtro Débito reaparece. |
+| 4 | Mês sem movimentação | ⚠️ Não deu para abrir um mês vazio: não há como avançar além do mês atual, e novembro tem a despesa da base. Pelo código, o botão só é desenhado quando o período tem transações (`filtered.length ? <MobileFinanceFilters …> : null`), e o vazio de antes continua. Em novembro (só uma despesa sem forma), a folha mostra "Nenhuma forma de pagamento no período." e "Nenhum atendimento no período.", sem botões soltos. |
+
+Não testado: o app no celular (só a web a 375 px).
+
+Limpeza: o pacote foi apagado pelo `delete_package`, que também apagou a receita dele. As 2 despesas e a cliente de teste foram apagadas pelo REST. Conferido no banco: 11 transações (as 10 de exemplo e a despesa de R$ 10 da base), nenhuma com "QA", nenhum pacote. A cliente "Bruno" e os seus 2 agendamentos de novembro estão iguais; tema #6B8E78; nenhuma profissional e nenhum bloqueio. Os dados de exemplo ficaram como estavam.
