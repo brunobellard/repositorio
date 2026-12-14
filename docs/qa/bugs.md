@@ -685,7 +685,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** a profissional que não faz o serviço não pode ser escolhida, ou ao agendar o app avisa e pede confirmação ("QA Bia não faz Pedicure. Agendar mesmo assim?").
 **Obtido:** o chip dela mostra "Não faz este serviço", mas continua selecionado; "Agendar" fica liberado e o atendimento é gravado com ela (Manicure + Pedicure, conferido no banco). O banco também não confere os serviços da profissional.
 **Correção sugerida:** ao marcar um serviço que ela não faz, desmarcar a profissional (voltar para "você") ou pedir confirmação ao agendar. Se for de propósito deixar livre, fechar como "não é bug".
-**Status:** aberto.
+**Status:** fechado · conferido em produção (commit 2cea276, 13/12/2026).
 
 ---
 
@@ -1398,3 +1398,26 @@ Observações (baixas):
 - Em "Todas", quando dois atendimentos curtos ficam lado a lado, cada cartão mostra só o ponto da cor, sem o nome de quem atende (o nome está só no texto de acessibilidade "com QA Ana"). No cartão sozinho, mais alto, o nome aparece.
 - No Novo agendamento, trocar de profissional limpa o horário escolhido mesmo quando ele continua livre para a nova profissional (é de propósito no código; só é um toque a mais).
 - O bloco "Deslocamento · 30 min" de um atendimento a domicílio ocupa a largura toda do dia, inclusive embaixo do cartão da outra profissional.
+
+
+## Empresarial fase 2: horário e folgas por profissional, link com "Com quem?" (commit 2cea276) · 13/12/2026
+Web de produção (entry-58f4d671). Conta "Teste 2" (Empresarial, atende a domicílio: Centro seg/sex, Itagua ter) para os casos 1 a 10; conta "QA Estúdio" (Pro, sem equipe) para o caso 11. Profissionais de teste "QA Ana" (todos os serviços, horário próprio com segunda fechada) e "QA Bia" (só Manicure, horário do estúdio), cliente "QA Equipe Cliente". As reservas pelo link usaram nomes "QA Link …" e WhatsApp fictício.
+
+| # | Caso | Resultado |
+|---|---|---|
+| 1 | Horário de funcionamento com equipe | ✅ "De quem": "Estúdio · Bruno (você)", "QA Ana", "QA Bia". Na QA Ana, "Horário próprio" desligado = "QA Ana segue o horário do estúdio."; ligado = "QA Ana tem um expediente só dela." com os 7 dias. Fechei a segunda e salvei: no banco `hours` da Ana com segunda fechada; a Bia continua sem horário próprio. Equipe: "QA Ana · Todos os serviços · horário próprio", "QA Bia · Manicure · horário do estúdio". |
+| 2 | Folgas | ✅ Na QA Ana, folga de 16/12 sem "Para quem" e gravada só para ela. No Estúdio, "Para quem: Todo o estúdio / Só Bruno (você)"; folga de 17/12 "Só você" gravada como só da titular. A lista do Estúdio mostra "Folga · 17/12 · Bruno (você)" e "… 19/12 · Todo o estúdio"; a folga da Ana não aparece nessa lista. |
+| 3 | Agenda › Bloquear | ✅ "Para quem: Todo o estúdio / Bruno (você) / QA Ana / QA Bia". Com a Agenda filtrada na QA Bia, o Bloquear abre com a QA Bia escolhida (`para=<id>`) e o dia aberto; bloqueio de 15/12 14:00–15:00 gravado só para ela. |
+| 4 | Agenda filtrada | ✅ QA Ana na segunda 14/12: "QA Ana não trabalha neste dia"; no filtro Bruno (você) a segunda é normal. Folga da Ana (16/12) só no filtro dela; no seu e em "Todas" o dia fica livre. Sua folga (17/12) só no seu filtro. Folga do estúdio todo (19/12) aparece em todos os filtros. O bloqueio da Bia (15/12) só no filtro dela. |
+| 5 | Novo agendamento | ✅ QA Ana na segunda: "QA Ana não trabalha segunda. Para atender mesmo assim, libere os horários." e "Próximo livre: Ter, 15 de dezembro às 08:00". Ana em 16/12: "16/12 está marcado como "Folga"". Você em 17/12: mesma mensagem da sua folga. QA Bia em 15/12: 13:00–14:45 "ocupado" pelo bloqueio dela (com o deslocamento). |
+| 6 | BUG-031 | ✅ Com a QA Bia escolhida, marcar Pedicure tira a seleção dela, volta para você e mostra "QA Bia não faz este serviço · O atendimento ficou com Bruno. Escolha outra profissional se quiser." Tocar na QA Bia depois não a seleciona. Banco: inserir Pedicure num atendimento da Bia é recusado ("Essa profissional não faz o serviço Pedicure"), e `create_appointment` com Bia + Pedicure também. Série sem fim da QA Ana com Pedicure: depois de limitar a Ana a Manicure, `continue_series` ainda criou a sessão seguinte com ela. |
+| 7 | Obs. (b) horário ao trocar | ✅ 18/12 10:00 escolhido com a QA Ana; trocar para você mantém "Das 10:00 às 10:45"; trocar para a QA Bia (ocupada às 10:00) limpa o horário ("Falta: horário"). |
+| 8 | Obs. (a) e (c) | ✅ Em "Todas", três cartões curtos lado a lado às 10:00 mostram a inicial de quem atende num círculo da cor dela ("Q" laranja, "Q" azul, "B" verde); a faixa de deslocamento aparece só na coluna do atendimento a domicílio, com "30 min". |
+| 9 | "Você recebe agendamentos pelo link" | ✅ Desligado: "Titular · não recebe pelo link"; `public_studio` passa a listar só QA Ana e QA Bia; no link, "Com quem?" fica sem "Bruno"; `create_public_booking` com `'owner'` é recusado ("Essa profissional não está disponível. Escolha outra."). Religado no fim (conferido no banco). |
+| 10 | Link público `/agendar/teste-2` | ✅ Na etapa de data: "Com quem? Sem preferência / Bruno / QA Ana / QA Bia" (com Manicure); com Manicure + Pedicure só "Sem preferência / QA Ana" (titular desligada no momento) e a Bia some. Calendário de dezembro em Centro: QA Ana só 18 e 25 (sextas, porque ela não trabalha segunda); os outros 14, 18, 21, 25, 28. Horários de 18/12 conferem com a agenda de cada uma (Ana sem 15:00–16:45 por causa da série dela). Reserva "Sem preferência" às 10:45 pela tela: "Pedido de horário enviado! … Com Bruno"; no banco sem profissional (titular). Pelo RPC: "any" às 10:45 com você ocupado → "QA Bia"; QA Ana às 08:00 → "QA Ana" e `professional_id` dela; "any" às 10:00 com as três ocupadas → "Esse horário acabou de ser ocupado"; QA Ana numa segunda → "Horário fora do expediente". |
+| 11 | Sem equipe (QA Estúdio, Pro) | ✅ Horários sem "De quem"; Bloquear sem "Para quem"; Agenda sem filtros; link `/agendar/qa-estudio` vai da escolha do local direto para o calendário, sem "Com quem?". |
+| 12 | Celular (EAS Update) | Não testado nesta rodada (depende do celular do usuário). |
+
+Limpeza: apagados pelo REST os agendamentos das clientes de teste (58, porque o app estende sozinho a série sem fim da QA Ana), as 4 folgas/bloqueios, as 2 profissionais e as 4 clientes de teste (a "QA Equipe Cliente" e as 3 criadas pelo link). Conferido no banco: sobraram só os 2 agendamentos de novembro e a cliente que já existia; nenhuma profissional, folga ou transação nova; "Você recebe agendamentos pelo link" ligado.
+
+Observação (baixa): a inicial no cartão é a primeira letra do nome; duas profissionais com a mesma inicial (no teste, "QA Ana" e "QA Bia") só se distinguem pela cor do círculo.
