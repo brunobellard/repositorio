@@ -21,6 +21,15 @@ export function TopBar() {
   const [query, setQuery] = useState('');
   // Tela estreita (ex.: 1024 px com o menu lateral): texto de exemplo curto, para caber inteiro
   const narrow = useWindowDimensions().width < 1200;
+  // Botão do link só com o ícone (tela estreita): o nome aparece ao passar o mouse (title do navegador)
+  const linkRef = useRef<ComponentRef<typeof Pressable>>(null);
+  useEffect(() => {
+    const el = linkRef.current as unknown as HTMLElement | null;
+    if (el && typeof el.setAttribute === 'function') {
+      if (narrow) el.setAttribute('title', 'Copiar link de agendamento');
+      else el.removeAttribute('title');
+    }
+  }, [narrow, link]);
   const searchRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
@@ -52,7 +61,7 @@ export function TopBar() {
       {/* A busca fica com todo o espaço que sobra (até 420 px), sem dividir com um espaçador: a 1024 px o texto não corta */}
       <View
         className="flex-row items-center rounded-xl border border-line bg-bg px-3"
-        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 200, maxWidth: 420 }}>
+        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 150, maxWidth: 420 }}>
         <Ionicons name="search" size={16} color={colors.muted} />
         <TextInput
           ref={searchRef}
@@ -81,8 +90,10 @@ export function TopBar() {
           onPress={() => router.navigate('/')}
           className="flex-row items-center rounded-xl bg-[#FBF1E1] px-3 py-2 active:opacity-70">
           <Ionicons name="globe-outline" size={16} color="#8A5A12" />
+          {/* Tela estreita: "2 pedidos", sem "pelo link", para os botões caberem a 1024 px (BUG-041) */}
           <Text className="ml-1.5 text-[13px] font-semibold text-[#8A5A12]">
-            {pending} {pending === 1 ? 'pedido' : 'pedidos'} pelo link
+            {pending} {pending === 1 ? 'pedido' : 'pedidos'}
+            {narrow ? '' : ' pelo link'}
           </Text>
         </Pressable>
       ) : null}
@@ -94,9 +105,11 @@ export function TopBar() {
           onPress={() =>
             requireFeature(access.hasPublicLink, 'publicLink') && shareBookingLink(link, profile.businessName, 'desktop_topbar')
           }
+          ref={linkRef}
           className="flex-row items-center rounded-xl border border-line px-3 py-2 hover:bg-bg active:opacity-70">
           <Ionicons name="link-outline" size={16} color={colors.ink} />
-          <Text className="ml-1.5 text-[13px] font-medium text-ink">Link de agendamento</Text>
+          {/* Tela estreita: só o ícone (o nome aparece ao passar o mouse) */}
+          {narrow ? null : <Text className="ml-1.5 text-[13px] font-medium text-ink">Link de agendamento</Text>}
         </Pressable>
       ) : null}
 
