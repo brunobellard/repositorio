@@ -1766,3 +1766,45 @@ Web de produção (entry-6a9430f6), deslogado. A sessão da conta de teste foi g
 | 3 | Título da vitrine | ✅ 24/30 px a 1366×768, 1366×650 e 1440×859; 30/38 px a 1440×900. |
 | 4 | 1366×520 | ✅ As duas colunas rolam (formulário 594 px em 520 px; vitrine 564 px em 520 px), como reserva. |
 | 5 | Abaixo de 768 px | ✅ A 767 e a 375 px, campos com a altura normal (46 px) e sem vitrine. |
+
+## Link de agendamento, Agenda, Ajustes e Financeiro no computador (commits 8bb1574, 1242ccf, 5f2346d e 2c6c20d) · 14/12/2026
+Web de produção (entry-1115f9c7), conta "Teste 2", a 1440×900 e a 1024×768; conferido também a 1023 px e no celular (375 px). Dados de teste: a cliente "QA Link Teste", um atendimento em 15/12, um concluído em 01/12 com a receita ligada, e um bloqueio de dia inteiro em 17/12. Para conferir o lucro em outro tema, o tema da conta foi trocado para Lavanda e voltou para Verde Sálvia.
+
+### A) Link de agendamento (8bb1574)
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Barra de cima, com mouse | ✅ Não chama o compartilhar do sistema; copia `https://bellaflow.expo.app/agendar/<link do estúdio>` e mostra "Link copiado · Cole no WhatsApp ou na bio do Instagram." |
+| 2 | Tela de toque | ✅ Com `pointer: coarse` simulado no computador, e no celular (375 px), abre o compartilhamento do aparelho (texto e link) e não copia. |
+| 3 | Ajustes → Compartilhar link de agendamento | ✅ No computador, copia o mesmo link e mostra o aviso. |
+
+### B) Agenda (1242ccf)
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Barra | ✅ Abaixo do título, com a largura toda (1176 px a 1440). ‹ Dezembro 2026 › à esquerda e Dia/Semana/Mês (260 px) à direita, nas mesmas posições e larguras nas três visões, a 1440 e a 1024. Fica parada; só a área de baixo rola. As setas andam uma semana no Dia e na Semana e um mês no Mês (Jan 2027 e Nov 2026). A semana de 29/11 a 05/12 mostra "Nov–Dez 2026". |
+| 2 | Dia | ✅ Acima da grade, só a faixa da semana (e o cartão "Primeiros passos", das tarefas iniciais, enquanto não for dispensado). Sem título do dia, Bloquear, bloco vazio ou "Compartilhar meu link" (conferido num dia vazio, 16/12). Os avisos continuam: "QA dia bloqueado · Dia inteiro sem atendimentos" em 17/12 e "Estúdio fechado" no domingo. No resumo, "Compartilhar link" fica abaixo de "Copiar horários livres" e copia o link com o aviso. |
+| 2b | Plano sem link e estúdio sem link | ⏳ Não testado: a conta é Empresarial e tem link. Pelo código, o botão passa por `requireFeature(hasPublicLink)` e só aparece quando há link. |
+| 3 | Semana | ✅ A grade fica num cartão branco com cantos de 18 px e borda, e o contador "1 atendimento na semana · R$ 35,00 previsto" continua acima. |
+| 4 | Mês | ✅ Só há um par de setas (o da barra); o calendário não repete a navegação. |
+
+### C) Ajustes (5f2346d)
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Título | ✅ Rola junto com o conteúdo (sobe 188 px a 1440 e 152 px a 1024); não há faixa fixa. |
+| 2 | Largura e espaço | ✅ Conteúdo centralizado: 1104 px de colunas (1152 menos o espaçamento) a 1440 e 729 px a 1024, com 24 px entre as colunas. |
+| 3 | ESTÚDIO e NOTIFICAÇÕES | ✅ Na mesma altura (y 306 a 1440 e y 158 a 1024). |
+| 4 | Versão | ✅ "Versão 1.0.0" centralizada abaixo das duas colunas. |
+
+### D) Financeiro (2c6c20d)
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Troca de mês no cabeçalho | ✅ ‹ Dezembro de 2026 › acima do título. Vai até Dezembro de 2027 (12 meses à frente; a seta fica apagada) e volta até Dezembro de 2025 (o limite do histórico desta conta; a seta fica apagada). "Hoje" aparece fora do mês atual e volta para Dezembro de 2026. A linha de mês dentro da página não aparece no computador. |
+| 2 | Lucro líquido real | ✅ Borda na cor do tema a 40% e fundo a 5%, sem sombra: Verde Sálvia `rgba(92, 122, 103, 0.4 / 0.05)` e Lavanda `rgba(125, 110, 152, 0.4 / 0.05)`. |
+| 3 | Mês sem lançamentos | ✅ Em janeiro de 2026, o gráfico vira uma área de 140 px com ícone e "Nenhuma movimentação registrada neste período", sem eixo. As Transações mostram "Nenhuma movimentação neste mês" e "+ Lançar primeira movimentação", que abre "Nova despesa". A página não rola a 1440×900. |
+| 4 | Mês com dados | ✅ Gráfico, tabela e busca como antes (a 1440 e a 1024, sem rolagem para o lado). |
+
+Observação (baixa): como o fundo do lucro é transparente a 5%, o cartão fica com a cor do fundo da página, um pouco mais escuro que os cartões brancos ao lado, e não mais claro.
+
+### Abaixo de 1024 px e no celular
+✅ A 1023 px, a Agenda volta ao cabeçalho antigo ("Dez 2026" com as setas, título do dia, Bloquear, bloco vazio e "Compartilhar meu link"). O Financeiro volta à linha de mês dentro da página, sem ir para meses futuros. Ajustes fica numa coluna só. No celular, a Agenda está igual a antes, e "Compartilhar meu link" abre o compartilhamento do aparelho.
+
+Limpeza: apagados pelo REST a receita, os 2 atendimentos, o bloqueio e a cliente de teste; o tema voltou para Verde Sálvia. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
