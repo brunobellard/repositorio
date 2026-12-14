@@ -21,6 +21,14 @@ import { colors, paymentLabels } from '@/theme/colors';
 
 type Period = 'hoje' | 'semana' | 'mes';
 
+/** Cor do tema misturada ao branco (opaca): fica mais clara que o fundo creme da página */
+function onWhite(hex: string, alpha: number) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return '#FFFFFF';
+  const mix = (c: string) => Math.round(255 + (parseInt(c, 16) - 255) * alpha);
+  return `rgb(${mix(m[1])}, ${mix(m[2])}, ${mix(m[3])})`;
+}
+
 /** Cor do tema com transparência (#RRGGBB → rgba) */
 function tint(hex: string, alpha: number) {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
@@ -55,8 +63,8 @@ function Stat({
     return (
       <View
         className={`mb-3 flex-1 rounded-card border p-4 ${highlight ? '' : 'border-line bg-surface'}`}
-        // Destaque suave na cor do tema (borda a 40% e fundo a 5%), para qualquer paleta
-        style={highlight ? { borderColor: tint(colors.primary, 0.4), backgroundColor: tint(colors.primary, 0.05) } : undefined}>
+        // Destaque suave na cor do tema (borda a 40% e fundo a 5% sobre o branco do cartão), para qualquer paleta
+        style={highlight ? { borderColor: tint(colors.primary, 0.4), backgroundColor: onWhite(colors.primary, 0.05) } : undefined}>
         <View className="flex-row items-center">
           {icon ? (
             <View className="mr-2 h-7 w-7 items-center justify-center rounded-full bg-primary-soft">
