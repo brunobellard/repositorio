@@ -698,6 +698,19 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Esperado:** aparece a dica do navegador com o nome da ação.
 **Obtido:** nenhuma dica. O `QuickAction` passa `title` ao `Pressable`, mas o react-native-web não repassa esse atributo: nenhum elemento da página tem `title` (conferido no DOM; o botão só tem `aria-label`, `role`, `tabindex`, `class` e `type`). Como os botões são só ícones, sem a dica não dá para saber o que cada um faz.
 **Correção sugerida:** usar uma dica própria no hover, ou pôr o `title` num elemento DOM que o react-native-web repasse (por exemplo via `ref` + `setAttribute('title', …)` no web).
+**Status:** fechado · conferido em produção (commit df8c3e4, 14/12/2026).
+
+---
+
+## BUG-033 · Média · Valores dos cartões da tela Hoje aparecem cortados entre 1024 e ~1200 px
+**Onde:** Computador, tela Hoje, cartões "Previsto hoje" e "Recebido hoje" (commit df8c3e4)
+**Passos:**
+1. Ter pelo menos um atendimento hoje de R$ 35,00.
+2. Abrir Hoje com a janela em 1024 px de largura.
+
+**Esperado:** o valor aparece inteiro ("R$ 35,00").
+**Obtido:** aparece "R$ 35…". Com o ícone agora ao lado do número, sobram 88 px para o valor em 1024 px ("R$ 35,00" precisa de 98 px a 24 px de fonte); em 1152 px sobram 124 px, então valores de 4 dígitos ("R$ 1.234,00") também cortam. Em 1279 px sobram 156 px. Como o valor é dinheiro, o corte esconde justamente a informação do cartão.
+**Correção sugerida:** abaixo de 1280 px, diminuir a fonte do valor (por exemplo 20 px), ou voltar o ícone para a linha do rótulo, deixando o valor com a largura toda.
 **Status:** aberto.
 
 ---
@@ -1542,3 +1555,18 @@ Observações (baixas):
 - (e) Na primeira vez, depois de sair da conta, o login continuou no layout antigo ao alargar para 1440 px. Não se repetiu depois de recarregar nem saindo de novo; provavelmente a aba ainda estava com a versão anterior ao deploy.
 
 Celular (canal preview): não testado nesta rodada.
+
+## Correções do BUG-032 e das observações da tela Hoje e do login (commit df8c3e4) · 14/12/2026
+Web de produção, conta "Teste 2" (Empresarial). Larguras 1440, 1280, 1279, 1152, 1024, 1023, 768 e 767 px. Dados de teste: 4 clientes "QA …" (uma com nome comprido e atendimento pendente hoje às 08:00, uma aniversariante de hoje e duas com o último atendimento concluído há 30 e 40 dias). Para ver o login sem pedir nova entrada, a sessão da aba foi guardada e devolvida depois.
+
+| # | Caso | Resultado |
+|---|---|---|
+| 1 | BUG-032, dica ao passar o mouse | ✅ Os botões têm `title` no DOM: "WhatsApp", "Concluir e receber", "Detalhes", "Mandar parabéns" e "Chamar no WhatsApp". BUG-032 fechado. |
+| 2 | (a) Linha do atendimento e cartões abaixo de 1280 px | ✅ Em 1279 e 1024 px a linha mostra só "08:00"; em 1280 e 1440 px, "08:00 – 08:45". Em 1024 px o nome "QA Hoje Fone Nome Comprido" ganha 116 px e corta com reticências só depois de "QA Hoje Fone N…" (antes cortava em "QA Hoje …" com um nome de 12 letras). Os 4 rótulos ficam numa linha só, e o ícone fica ao lado do número. ❌ Em 1024 px o valor "R$ 35,00" do cartão Previsto hoje fica cortado ("R$ 35…"): BUG-033. |
+| 3 | (b) Ver todas | ✅ "Ver todas (2)" abre `/clientes?filtro=retorno`, com a aba "Para chamar de volta" escolhida e as 2 clientes. |
+| 4 | (c) Login | ✅ Em 1440 e 1024 px, as duas colunas (card de 440 e de 400 px e o painel). Em 1023 e 768 px, só o card de 440 px centralizado, com o logo do Bellaflow acima (fora do `aria-hidden`) e sem o painel. Em 767 px, o layout de celular. |
+| 5 | Cadeado num plano sem retorno e aniversários | ⏳ Não testado: precisa de uma conta de teste no Free ou no Básico (o recurso começa no Intermediário). Na Teste 2 as duas listas continuam aparecendo. |
+
+Limpeza: apagados pelo REST os 3 atendimentos e as 4 clientes de teste. O atendimento "QA celular" (15/12 às 10:00, R$ 40,00), criado para o teste no celular, também foi apagado: o teste ficou para depois. Conferido no banco: sobraram só os 2 agendamentos de novembro e a cliente "Bruno".
+
+Celular (canal preview): adiado pelo usuário (remarcar sem mudar o valor, ficha sem telefone, Bloquear horário e Clientes/Equipe abaixo de 1024 px).
