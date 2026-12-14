@@ -83,6 +83,7 @@ export function DaySummary({
   blocks,
   freeNote,
   travelBufferMinutes = 0,
+  onShareLink,
   onNew,
   onBlock,
 }: DayProps & {
@@ -91,6 +92,8 @@ export function DaySummary({
   blocks: ScheduleBlock[];
   /** Em vez da lista de horários livres (dia fechado, folga, ou equipe sem pessoa escolhida) */
   freeNote?: string;
+  /** Compartilhar o link de agendamento (só quando o estúdio tem link) */
+  onShareLink?: () => void;
   /** Deslocamento depois de atendimento em domicílio (Ajustes), para quem ainda não sincronizou o "ocupado até" */
   travelBufferMinutes?: number;
 }) {
@@ -147,6 +150,7 @@ export function DaySummary({
       ) : (
         <Text className="text-[13px] text-muted">Nenhum horário livre de 30 minutos ou mais.</Text>
       )}
+      {onShareLink ? <SideButton icon="link-outline" label="Compartilhar link" onPress={onShareLink} /> : null}
 
       <View className="mt-4">
         <SideButton primary icon="add" label="Novo agendamento" onPress={onNew} />

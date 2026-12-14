@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { CalendarHeader, type CalendarMode } from '@/components/agenda/calendar-header';
+import { CalendarBar, CalendarHeader, type CalendarMode } from '@/components/agenda/calendar-header';
 import { DayTimeline } from '@/components/agenda/day-timeline';
 import { WeekGrid } from '@/components/agenda/week-grid';
 import { AgendaSkeleton } from '@/components/skeleton';
@@ -13,6 +13,8 @@ import { AppointmentPanel } from '@/components/desktop/appointment-panel';
 import { DayList, DaySummary } from '@/components/desktop/day-side';
 import { type TeamColumn, TeamDay } from '@/components/desktop/team-day';
 import { useDesktop } from '@/hooks/useDesktop';
+import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { requireFeature } from '@/lib/upgrade';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 import { useStore } from '@/data/store';
 import { confirmAction, notify } from '@/lib/confirm';
@@ -20,7 +22,7 @@ import { GettingStarted } from '@/components/agenda/getting-started';
 import { OnlineRequestsBanner } from '@/components/agenda/online-requests';
 import { ConfirmationsBanner } from '@/components/agenda/confirmations-banner';
 import { LatePaymentsBanner } from '@/components/agenda/late-payments-banner';
-import { ShareLinkButton } from '@/components/share-link-button';
+import { shareBookingLink, ShareLinkButton, useBookingLink } from '@/components/share-link-button';
 import { preloadAppointmentRoutes } from '@/lib/preload-routes';
 import { addDays, atMinutes, formatDayTitle, formatTime, isSameDay, startOfDay, startOfWeek } from '@/lib/dates';
 import { describeHours, hoursForDay, isWithinOpenHours, overlapsBreak, timeOffOn, weekRange, WEEKDAYS_LONG } from '@/lib/hours';
@@ -314,6 +316,8 @@ export default function AgendaScreen() {
 
   // Computador, Dia e Mês: coluna da direita fixa (resumo/lista do dia ou o atendimento escolhido)
   const sideMode = desktop && mode !== 'grade';
+  const bookingLink = useBookingLink();
+  const access = usePlanAccess();
   const newOnDay = () =>
     router.push({ pathname: '/agendamento/novo', params: { date: selected.toISOString(), ...proParam } });
   const blockOnDay = () =>
@@ -348,6 +352,10 @@ export default function AgendaScreen() {
         }
       />
 
+      {/* Computador: barra fixa (mês e Dia/Semana/Mês) acima das colunas, igual nas três visões */}
+      {desktop && !loading ? (
+        <CalendarBar mode={mode} onModeChange={setMode} selected={selected} onSelect={(d) => setSelected(startOfDay(d))} />
+      ) : null}
       <View style={{ flex: 1, flexDirection: 'row' }}>
       {loading ? (
         <AgendaSkeleton />
@@ -369,6 +377,7 @@ export default function AgendaScreen() {
           counts={counts}
           blockedDays={blockedDays}
           showCounts={desktop}
+          hideNav={desktop}
         />
 
         {hasTeam ? (
@@ -402,12 +411,14 @@ export default function AgendaScreen() {
 
         {mode === 'grade' ? (
           <>
-            <View className="mx-5 mt-4">
+            <View className={desktop ? 'mx-5' : 'mx-5 mt-4'}>
               <Text className="text-[13px] text-muted">
                 {weekStarting.length} {weekStarting.length === 1 ? 'atendimento' : 'atendimentos'} na semana ·{' '}
                 {formatBRL(weekExpected)} previsto
               </Text>
             </View>
+            {/* Computador: a grade da semana num cartão, como o Dia e o Mês */}
+            <View className={desktop ? 'mx-4 mt-3 overflow-hidden rounded-card border border-line bg-surface pb-3' : ''}>
             <WeekGrid
               selected={selected}
               businessHours={businessHours}
@@ -424,9 +435,12 @@ export default function AgendaScreen() {
               professionalOf={professionalOf}
               large={desktop}
             />
+            </View>
           </>
         ) : desktop && mode === 'mes' ? null : (
         <>
+        {/* Computador: título, Bloquear e o aviso de dia vazio ficam no resumo ao lado */}
+        {desktop ? null : (
         <View className="mx-5 mb-1 mt-5 flex-row items-center justify-between">
           <View>
             <Text className="text-lg font-semibold text-ink">{formatDayTitle(selected)}</Text>
@@ -450,6 +464,7 @@ export default function AgendaScreen() {
             <Text className="ml-1 text-[13px] font-medium text-ink">Bloquear</Text>
           </Pressable>
         </View>
+        )}
 
         {allDayBlock ? (
           <Pressable accessibilityRole="button"
@@ -480,7 +495,7 @@ export default function AgendaScreen() {
               <Text className="text-xs text-muted">Dia fora do expediente semanal · toque para ajustar</Text>
             </View>
           </Pressable>
-        ) : active.length === 0 ? (
+        ) : active.length === 0 && !desktop ? (
           <>
             <EmptyState
               compact
@@ -572,6 +587,13 @@ export default function AgendaScreen() {
               }
               onNew={newOnDay}
               onBlock={blockOnDay}
+              onShareLink={
+                bookingLink
+                  ? () =>
+                      requireFeature(access.hasPublicLink, 'publicLink') &&
+                      shareBookingLink(bookingLink, profile.businessName, 'agenda_resumo')
+                  : undefined
+              }
             />
           )}
         </View>

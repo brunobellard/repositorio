@@ -28,9 +28,72 @@ interface Props {
   blockedDays: Set<string>;
   /** Computador: no mês, mostra também "2 atend." em cada dia */
   showCounts?: boolean;
+  /** Computador: setas, mês e Dia/Semana/Mês ficam na barra fixa de cima (CalendarBar) */
+  hideNav?: boolean;
 }
 
-export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts, blockedDays, showCounts }: Props) {
+/** Avança ou volta uma semana (Dia/Semana) ou um mês */
+function shiftPeriod(mode: CalendarMode, selected: Date, dir: 1 | -1) {
+  if (mode !== 'mes') return addDays(selected, 7 * dir);
+  return new Date(selected.getFullYear(), selected.getMonth() + dir, 1);
+}
+
+/**
+ * Computador: barra fixa da Agenda, igual nas três visões. Setas e mês juntos à esquerda,
+ * Dia | Semana | Mês sempre no mesmo lugar à direita.
+ */
+export function CalendarBar({
+  mode,
+  onModeChange,
+  selected,
+  onSelect,
+}: Pick<Props, 'mode' | 'onModeChange' | 'selected' | 'onSelect'>) {
+  const days = mode === 'mes' ? monthGrid(selected) : weekDays(selected);
+  const first = days[0];
+  const last = days[days.length - 1];
+  const crossMonth = mode !== 'mes' && first.getMonth() !== last.getMonth();
+  const label = crossMonth
+    ? `${MONTHS[first.getMonth()].slice(0, 3)}–${MONTHS[last.getMonth()].slice(0, 3)} ${last.getFullYear()}`
+    : `${MONTHS[selected.getMonth()]} ${selected.getFullYear()}`;
+  return (
+    <View className="mx-4 mb-3 flex-row items-center justify-between rounded-card border border-line bg-surface px-4 py-2.5">
+      <View className="flex-row items-center gap-3">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Período anterior"
+          onPress={() => onSelect(shiftPeriod(mode, selected, -1))}
+          hitSlop={8}
+          className="rounded-full p-1.5 hover:bg-bg">
+          <Ionicons name="chevron-back" size={18} color={colors.ink} />
+        </Pressable>
+        <Text numberOfLines={1} style={{ minWidth: 150 }} className="text-center text-[16px] font-semibold text-ink">
+          {label}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Próximo período"
+          onPress={() => onSelect(shiftPeriod(mode, selected, 1))}
+          hitSlop={8}
+          className="rounded-full p-1.5 hover:bg-bg">
+          <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+        </Pressable>
+      </View>
+      <View style={{ width: 260 }}>
+        <Segmented
+          value={mode}
+          onChange={onModeChange}
+          options={[
+            { value: 'semana', label: 'Dia' },
+            { value: 'grade', label: 'Semana' },
+            { value: 'mes', label: 'Mês' },
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts, blockedDays, showCounts, hideNav }: Props) {
   const withCounts = !!showCounts && mode === 'mes';
   const today = startOfDay(new Date());
   const days = mode === 'mes' ? monthGrid(selected) : weekDays(selected);
@@ -39,16 +102,16 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
   const crossMonth = mode !== 'mes' && first.getMonth() !== last.getMonth();
 
   function shift(dir: 1 | -1) {
-    if (mode !== 'mes') onSelect(addDays(selected, 7 * dir));
-    else {
-      const d = new Date(selected.getFullYear(), selected.getMonth() + dir, 1);
-      onSelect(d);
-    }
+    onSelect(shiftPeriod(mode, selected, dir));
   }
+
+  // Computador, Semana: a grade já mostra os dias; a barra de cima tem a navegação
+  if (hideNav && mode === 'grade') return null;
 
   return (
     <View className="mx-4 rounded-card border border-line bg-surface px-3 pb-3 pt-3">
       {/* Sem espaço (fonte grande, tela estreita): o seletor desce para a linha de baixo em vez de cortar o mês */}
+      {hideNav ? null : (
       <View className={`flex-row flex-wrap items-center ${mode === 'grade' ? '' : 'mb-3'}`} style={{ rowGap: 8 }}>
         <View className="mr-2 flex-row items-center" style={{ flexGrow: 1, flexShrink: 0 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Período anterior" onPress={() => shift(-1)} hitSlop={10} className="p-1">
@@ -88,6 +151,7 @@ export function CalendarHeader({ mode, onModeChange, selected, onSelect, counts,
           />
         </View>
       </View>
+      )}
 
       {mode === 'grade' ? null : (
       <>
