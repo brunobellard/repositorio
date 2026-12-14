@@ -3,7 +3,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { pendingOnlineRequests } from '@/components/agenda/online-requests';
 import { shareBookingLink, useBookingLink } from '@/components/share-link-button';
@@ -19,6 +19,8 @@ export function TopBar() {
   const link = useBookingLink();
   const pending = pendingOnlineRequests(appointments).length;
   const [query, setQuery] = useState('');
+  // Tela estreita (ex.: 1024 px com o menu lateral): texto de exemplo curto, para caber inteiro
+  const narrow = useWindowDimensions().width < 1200;
   const searchRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
@@ -46,24 +48,31 @@ export function TopBar() {
   return (
     <View
       style={{ borderBottomWidth: 1, borderBottomColor: colors.line }}
-      className="flex-row items-center gap-3 bg-surface px-6 py-3">
-      <View className="max-w-[420px] flex-1 flex-row items-center rounded-xl border border-line bg-bg px-3">
+      className="flex-row items-center justify-between gap-3 bg-surface px-6 py-3">
+      {/* A busca fica com todo o espaço que sobra (até 420 px), sem dividir com um espaçador: a 1024 px o texto não corta */}
+      <View
+        className="flex-row items-center rounded-xl border border-line bg-bg px-3"
+        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 200, maxWidth: 420 }}>
         <Ionicons name="search" size={16} color={colors.muted} />
         <TextInput
           ref={searchRef}
           value={query}
           onChangeText={setQuery}
           onSubmitEditing={search}
-          placeholder="Buscar cliente por nome ou telefone   /"
+          placeholder={narrow ? 'Buscar cliente' : 'Buscar cliente por nome ou telefone'}
           placeholderTextColor={colors.muted}
           accessibilityLabel="Buscar cliente"
           returnKeyType="search"
           className="ml-2 flex-1 py-2 text-[14px] text-ink"
-          style={{ outlineStyle: 'none' } as object}
+          style={{ outlineStyle: 'none', minWidth: 0 } as object}
         />
+        {/* Atalho "/" num selo à parte, fora do texto de exemplo */}
+        {query ? null : (
+          <Text className="ml-2 rounded border border-line px-1.5 text-[11px] font-semibold text-muted">/</Text>
+        )}
       </View>
 
-      <View className="flex-1" />
+      <View className="flex-row items-center gap-3">
 
       {pending ? (
         <Pressable
@@ -101,6 +110,7 @@ export function TopBar() {
         <Text className="ml-1 text-[14px] font-semibold text-white">Novo agendamento</Text>
         <Text className="ml-2 rounded bg-white/20 px-1.5 text-[11px] font-semibold text-white">N</Text>
       </Pressable>
+      </View>
     </View>
   );
 }
