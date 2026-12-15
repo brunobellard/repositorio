@@ -852,6 +852,17 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 
 ---
 
+## BUG-044 · Baixa · Plano Free: taxas, retorno e venda de pacote abrem pelo endereço direto
+**Onde:** `/ajustes/taxas`, `/ajustes/retorno` e `/pacote/novo` (web, commit c052b3c)
+**Passos:** numa conta Free, abrir um desses endereços direto no navegador (favorito ou histórico).
+**Esperado:** o aviso de upgrade, como ao tocar no mesmo item dentro do app.
+**Obtido:** a tela abre inteira, editável. Em "Vender pacote" a profissional preenche tudo e só vê "Pacotes pré-pagos · Disponível no plano Intermediário" ao tocar em "Vender pacote". O retorno mostra quantas clientes estão na lista ("9 clientes").
+**Impacto:** baixo. Pelos menus e botões tudo está bloqueado, e o banco recusou a venda do pacote (nada foi gravado). Não salvei taxas nem prazo de retorno, para não mudar a conta; pelo código, as duas telas não conferem o plano.
+**Correção sugerida:** conferir o recurso ao abrir a tela e mostrar o aviso no lugar do formulário.
+**Status:** aberto.
+
+---
+
 ## Exclusão de conta (CT-CON-09) · 20/11/2026
 Conta descartável no Free: Ajustes > Dados do estúdio > Excluir minha conta > digitar EXCLUIR > "Excluir conta para sempre". O app mostra "Sua conta foi excluída", volta ao login e o navegador fica sem dados guardados. SQL: login da conta excluída = 0; VAL-17 (dados sem perfil) = 0; VAL-18 (perfil sem login) = 0. ✅
 21/11/2026: a conta descartável do reteste do BUG-012 foi excluída pelo mesmo caminho; o app voltou ao login, sem sessão guardada no navegador. ✅
@@ -1702,7 +1713,7 @@ Web de produção, conta "Teste 2" (Empresarial). Larguras 1440, 1280, 1279, 115
 | 2 | (a) Linha do atendimento e cartões abaixo de 1280 px | ✅ Em 1279 e 1024 px a linha mostra só "08:00"; em 1280 e 1440 px, "08:00 – 08:45". Em 1024 px o nome "QA Hoje Fone Nome Comprido" ganha 116 px e corta com reticências só depois de "QA Hoje Fone N…" (antes cortava em "QA Hoje …" com um nome de 12 letras). Os 4 rótulos ficam numa linha só, e o ícone fica ao lado do número. ❌ Em 1024 px o valor "R$ 35,00" do cartão Previsto hoje fica cortado ("R$ 35…"): BUG-033. |
 | 3 | (b) Ver todas | ✅ "Ver todas (2)" abre `/clientes?filtro=retorno`, com a aba "Para chamar de volta" escolhida e as 2 clientes. |
 | 4 | (c) Login | ✅ Em 1440 e 1024 px, as duas colunas (card de 440 e de 400 px e o painel). Em 1023 e 768 px, só o card de 440 px centralizado, com o logo do Bellaflow acima (fora do `aria-hidden`) e sem o painel. Em 767 px, o layout de celular. |
-| 5 | Cadeado num plano sem retorno e aniversários | ⏳ Não testado: precisa de uma conta de teste no Free ou no Básico (o recurso começa no Intermediário). Na Teste 2 as duas listas continuam aparecendo. |
+| 5 | Cadeado num plano sem retorno e aniversários | ⏳ Não testado: precisa de uma conta de teste no Free ou no Básico (o recurso começa no Intermediário). Na Teste 2 as duas listas continuam aparecendo. **Testado em 15/12/2026 no Free: ✅, ver a rodada "Bloqueios do plano Free" no fim do arquivo.** |
 
 Limpeza: apagados pelo REST os 3 atendimentos e as 4 clientes de teste. O atendimento "QA celular" (15/12 às 10:00, R$ 40,00), criado para o teste no celular, também foi apagado: o teste ficou para depois. Conferido no banco: sobraram só os 2 agendamentos de novembro e a cliente "Bruno".
 
@@ -1784,7 +1795,7 @@ Observação (baixa): a 1024 px o texto da busca da tabela aparece cortado ("Bus
 | # | Item | Resultado |
 |---|---|---|
 | 1 | Busca e filtros | ✅ A 1440 px, a busca à esquerda com 396 px e os filtros à direita na mesma linha, também nas abas "Para chamar de volta" e "Aniversariantes"; a nota "Ajustar prazo" continua abaixo, na aba retorno. ❌ A 1024 px, "Aniversariantes" cai para a segunda linha, e com a ficha aberta o topo quebra: BUG-038. |
-| 2 | Filtros e plano | ⏳ Não testado: precisa de uma conta de teste num plano sem o recurso. |
+| 2 | Filtros e plano | ⏳ Não testado: precisa de uma conta de teste num plano sem o recurso. **Testado em 15/12/2026 no Free: ✅, ver a rodada "Bloqueios do plano Free" no fim do arquivo.** |
 | 3 | Coluna Ações | ✅ Os 3 botões com dica (`title`). WhatsApp abre `wa.me/55…`; sem número, fica apagado (opacidade 0,3) e o clique não abre a ficha. Novo agendamento abre com a cliente já escolhida (`?clientId=`). Ver ficha abre o painel ao lado. Os cliques nos botões não abriram a ficha da linha. |
 | 4 | Linhas e ordenação | ✅ A linha muda de cor ao passar o mouse (bem de leve: `rgba(250, 248, 246, 0.8)`). Ordenar por Atendimentos alterna a ordem. Com a ficha aberta, a tabela rola para o lado (a 1440 e a 1024 px). |
 
@@ -1853,7 +1864,7 @@ Web de produção (entry-1115f9c7), conta "Teste 2", a 1440×900 e a 1024×768; 
 |---|---|---|
 | 1 | Barra | ✅ Abaixo do título, com a largura toda (1176 px a 1440). ‹ Dezembro 2026 › à esquerda e Dia/Semana/Mês (260 px) à direita, nas mesmas posições e larguras nas três visões, a 1440 e a 1024. Fica parada; só a área de baixo rola. As setas andam uma semana no Dia e na Semana e um mês no Mês (Jan 2027 e Nov 2026). A semana de 29/11 a 05/12 mostra "Nov–Dez 2026". |
 | 2 | Dia | ✅ Acima da grade, só a faixa da semana (e o cartão "Primeiros passos", das tarefas iniciais, enquanto não for dispensado). Sem título do dia, Bloquear, bloco vazio ou "Compartilhar meu link" (conferido num dia vazio, 16/12). Os avisos continuam: "QA dia bloqueado · Dia inteiro sem atendimentos" em 17/12 e "Estúdio fechado" no domingo. No resumo, "Compartilhar link" fica abaixo de "Copiar horários livres" e copia o link com o aviso. |
-| 2b | Plano sem link e estúdio sem link | ⏳ Não testado: a conta é Empresarial e tem link. Pelo código, o botão passa por `requireFeature(hasPublicLink)` e só aparece quando há link. |
+| 2b | Plano sem link e estúdio sem link | ⏳ Não testado: a conta é Empresarial e tem link. Pelo código, o botão passa por `requireFeature(hasPublicLink)` e só aparece quando há link. **Testado em 15/12/2026 no Free: ✅, ver a rodada "Bloqueios do plano Free" no fim do arquivo.** |
 | 3 | Semana | ✅ A grade fica num cartão branco com cantos de 18 px e borda, e o contador "1 atendimento na semana · R$ 35,00 previsto" continua acima. |
 | 4 | Mês | ✅ Só há um par de setas (o da barra); o calendário não repete a navegação. |
 
@@ -1990,7 +2001,7 @@ Sem pedidos (depois da limpeza), a 1024 px a busca fica com 420 px, o link só c
 - Observação: ao estreitar, a troca aparece em ~0,1 s. Ao alargar, leva 0,7–0,9 s, e uma leitura feita 600 ms depois ainda pegou o modo estreito. Pode ser a emulação de tamanho do navegador de teste; sem efeito visível para quem usa.
 
 ### Não testado
-- Plano sem link (o botão não deve aparecer): precisa de uma conta de teste Free/Básico, que ainda não existe. Pelo código, o botão só é desenhado quando há link (`link ? … : null`), como antes.
+- Plano sem link (o botão não deve aparecer): precisa de uma conta de teste Free/Básico, que ainda não existe. Pelo código, o botão só é desenhado quando há link (`link ? … : null`), como antes. **Testado em 15/12/2026 no Free: ✅, ver a rodada "Bloqueios do plano Free" no fim do arquivo.**
 
 Limpeza: apagados pelo REST os 2 pedidos e a cliente de teste. Conferido no banco: sobraram só os 2 agendamentos de novembro, a cliente "Bruno", a despesa de R$ 10 em Materiais, nenhuma profissional e nenhum bloqueio.
 
@@ -2037,3 +2048,34 @@ Observação: depois de marcar um item, a lista de baixo encolhe e a página sob
 Não testado: o app no celular (só a web a 375 px).
 
 Limpeza: as 2 despesas foram apagadas pelo REST. Conferido no banco: 11 transações (as 10 de exemplo e a despesa de R$ 10 da base), nenhuma com "QA"; 17 agendamentos (os 2 da cliente "Bruno" e os 15 de exemplo); nenhum pacote e nenhuma profissional. Os dados de exemplo ficaram como estavam.
+
+## Bloqueios do plano Free (web, commit c052b3c) · 15/12/2026
+Web de produção, conta de teste "QA Estúdio", posta no Free pelo usuário por SQL e conferida no banco (`free`, assinatura ativa). Base: 19 clientes no banco (17 na lista, 2 removidas), 5 serviços ativos de 15, 200 agendamentos (10 não cancelados em dezembro), 28 transações e 2 pacotes. A conta tem link cadastrado.
+
+### Computador (1440 e 1024 px)
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Hoje | ✅ A 1440 e 1024 px, "Aniversariantes da semana" e "Clientes para chamar de volta" mostram cadeado, texto e "Ver planos", sem nome de cliente. Tocar abre "Retorno de clientes · Disponível no plano Intermediário". |
+| 2 | Clientes | ✅ "Para chamar de volta", "Aniversariantes" e Exportar abrem o aviso; "Todas" continua marcada, com as 17. `/clientes?filtro=retorno` e `?filtro=aniversario` caem em "Todas". Os números (9 e 1) aparecem nos botões. |
+| 3 | Botão do link | ✅ **Com link cadastrado, o botão aparece no Free**, na barra de cima (1440 e 1024) e em "Compartilhar link" na Agenda (Dia), e abre o aviso do Intermediário. Nunca copiou nem compartilhou o link. A anotação antiga "o botão não deve aparecer" só vale para estúdio sem link, o que não foi testado. |
+| 4 | Link público, sem login | ✅ A cliente vê o nome do estúdio e "O agendamento online está indisponível no momento.", sem horários. Esta conta não tem telefone, então não há botão de WhatsApp. Reserva feita direto no banco, sem login: recusada com cliente nova (`PLAN_LIMIT:clients`) e com cliente já cadastrada ("O estúdio não está recebendo agendamentos pelo link agora"). |
+| 5 | Financeiro | ✅ Exportar e Vender pacote abrem o aviso. Filtros em novembro: Pix 13 transações, +R$ 1.155,00; Manicure 10, +R$ 390,00; "Limpar filtros" volta às 28, +R$ 515,60. O lucro ainda desconta as taxas das vendas antigas, gravadas antes do Free. |
+| 6 | Ajustes | ✅ Link, retorno e push pedem o Intermediário; taxas, o Básico; equipe, "Em breve no plano Empresarial". "Avisar agendamentos online" fica desligado, com "Disponível a partir do plano Intermediário". Aparência: 5 paletas com cadeado (Básico) e cor personalizada (Intermediário); só Rosé Antigo fica livre. Em Dados do estúdio, o link e o atendimento a domicílio têm cadeado. ❌ Pelo endereço direto, três telas abrem: **BUG-044**. |
+| 7 | Repetição | ✅ "Não se repete" tem cadeado e abre "Agenda recorrente · Básico". O banco também recusa (`PLAN_LIMIT:recurrence`). |
+| 8 | Limite de clientes | ✅ "Nova cliente" abre o formulário; ao cadastrar, "Mais de 10 clientes", e o que foi digitado fica. O mesmo em "Nova cliente" dentro do agendamento. Nada é gravado. |
+| 8 | Limite de serviços | ✅ Adicionar e reativar abrem "Mais de 3 serviços ativos". Com 5 ativos, a tela mostra "Acima do limite do plano Free… Desative 2 serviços", e agendar avisa o mesmo com o caminho "Ver serviços". Quando o banco é quem recusa, o app mostra o aviso de upgrade, sem erro técnico. |
+| 8 | Limite de 20 agendamentos | ✅ Com 20 em dezembro, o banco recusa o 21º e o app mostra "Mais de 20 agendamentos no mês · Básico". Para chegar a esse aviso na tela, os 3 serviços ativos foram simulados só no navegador. |
+| 8 | Dados acima do limite | ✅ As 17 clientes, os 5 serviços, os agendamentos e as transações continuam visíveis. |
+
+### Celular (375 px, web)
+✅ `/hoje` leva à Agenda; "Compartilhar meu link" abre o aviso. Clientes (filtros, Exportar e `?filtro=retorno`), Financeiro (Exportar, Vender pacote, filtro Pix com "Ver 13 transações") e Ajustes (link, equipe, taxas, retorno, push, paletas e cor) iguais ao computador.
+✅ Mês sem movimentação (pendente da rodada e2f9274): em dezembro, vazio nesta conta, o botão "Filtrar" não aparece, só "Nenhuma movimentação registrada neste período".
+
+Observações, sem bug aberto:
+- Com o mês vazio a 375×812, o botão flutuante "+ Despesa" cobre a ponta do "+ Lançar despesa" do meio da tela. A página rola.
+- Em Ajustes, link e equipe mostram o plano necessário ("Intermediário", "Empresarial"); taxas não mostra nada e retorno mostra "20 dias".
+- "Dá para reativar quando quiser" não vale enquanto a conta estiver no Free com 3 serviços ativos.
+
+Não testado: plano Básico; estúdio sem link; um agendamento aceito no Free com até 3 serviços (exigiria desativar 2 serviços que o Free não deixa reativar); o botão "Ver serviços" (o navegador de teste não mostra a confirmação); "Carregar dados de exemplo" no Free; o app no celular.
+
+Limpeza: os 10 agendamentos de teste foram apagados pelo REST. Clientes, agendamentos, serviços, transações, pacotes e perfil ficaram idênticos, registro por registro, ao que eram no começo. O plano segue no Free: quem volta ao anterior é o usuário.
