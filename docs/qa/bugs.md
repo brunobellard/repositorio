@@ -860,7 +860,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Impacto:** baixo. Pelos menus e botões tudo está bloqueado, e o banco recusou a venda do pacote (nada foi gravado). Não salvei taxas nem prazo de retorno, para não mudar a conta; pelo código, as duas telas não conferem o plano.
 **Correção sugerida:** conferir o recurso ao abrir a tela e mostrar o aviso no lugar do formulário.
 **Plano Básico (15/12/2026):** o mesmo acontece com `/ajustes/retorno` e `/pacote/novo`, que pedem o Intermediário. `/ajustes/taxas` faz parte do Básico e abre certo. O banco também recusa a venda (`PLAN_LIMIT:packages`).
-**Status:** aberto.
+**Status:** fechado · conferido em produção no Free, a 1440 e 375 px (commit deb0270, 15/12/2026).
 
 ---
 
@@ -2109,3 +2109,17 @@ Observação, sem bug aberto: a 375 px, em Taxas de pagamento, a dica "Geralment
 Não testado: agendamento a domicílio com a taxa do bairro; link público aberto sem login neste plano (foi aberto com a conta conectada); troca de paleta e cadastros a 375 px; o app no celular; estúdio sem link.
 
 Limpeza: apagados 1 cliente, 1 serviço, 15 agendamentos, 1 transação e 1 bairro de teste. Clientes, agendamentos, serviços, transações e pacotes ficaram idênticos à base, registro por registro; no perfil só mudou a data de atualização. A conta segue no Básico.
+
+## Reteste do BUG-044 e ajustes do commit deb0270 · 15/12/2026
+Web de produção (entry-9f60ea26), conta "QA Estúdio" no Free, conferida no banco.
+
+| # | Item | Resultado |
+|---|---|---|
+| 1 | Endereço direto, a 1440 e 375 px | ✅ `/ajustes/taxas` (Básico), `/ajustes/retorno` e `/pacote/novo` (Intermediário) e `/ajustes/profissional` ("Em breve no plano Empresarial") mostram cadeado, nome do recurso, plano, "Ver planos" e "Voltar", sem o formulário. **BUG-044 fechado.** |
+| 1 | Botões | ✅ "Ver planos" abre a tela de planos (conferido em Profissional a 1440 e em Taxas a 375). "Voltar" leva à Agenda (Profissional a 1440, Retorno a 375). |
+| 2 | Ajustes, a 1440 e 375 px | ✅ Taxas mostra "Básico" e Retorno, "Intermediário"; tocar abre o aviso de upgrade, sem sair da tela. |
+| 3 | Financeiro a 375 px | ✅ Em dezembro e em "Esta semana", sem movimentação, só aparece "+ Lançar despesa", que abre "Nova despesa". Em novembro, com movimentação, o "+ Despesa" flutuante aparece. |
+
+Não testado: telas abertas num plano que tenha os recursos (valores salvos e F5 sem piscar o cadeado) e a dica "Ex: 0" em Taxas a 375 px, porque a conta conectada está no Free; editar uma profissional já cadastrada; o app no celular.
+
+Nenhum dado foi criado.
