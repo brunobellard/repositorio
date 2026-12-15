@@ -32,7 +32,8 @@
         "android.permission.WRITE_CONTACTS",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "package": "com.datacoresolutions.bellaflow"
+      "package": "com.datacoresolutions.bellaflow",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",

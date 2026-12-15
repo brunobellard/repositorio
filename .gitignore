@@ -47,6 +47,9 @@ example
 supabase/.local/
 supabase/.temp/
 
+# Chave privada do Firebase (o google-services.json pode ir; esta não)
+*firebase-adminsdk*.json
+
 # Playwright MCP (capturas de tela e logs locais)
 .playwright-mcp/
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "429281531393",
+    "project_id": "bellaflow-6175d",
+    "storage_bucket": "bellaflow-6175d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:429281531393:android:4160358731f5ff98c71200",
+        "android_client_info": {
+          "package_name": "com.datacoresolutions.bellaflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZAuFVDTgMJAhL87cex6fyXdCDBaxJjJ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
