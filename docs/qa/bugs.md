@@ -859,6 +859,7 @@ Source maps da web retestados (22/11, deploy b8ce8ec via `npm run export:web`, e
 **Obtido:** a tela abre inteira, editável. Em "Vender pacote" a profissional preenche tudo e só vê "Pacotes pré-pagos · Disponível no plano Intermediário" ao tocar em "Vender pacote". O retorno mostra quantas clientes estão na lista ("9 clientes").
 **Impacto:** baixo. Pelos menus e botões tudo está bloqueado, e o banco recusou a venda do pacote (nada foi gravado). Não salvei taxas nem prazo de retorno, para não mudar a conta; pelo código, as duas telas não conferem o plano.
 **Correção sugerida:** conferir o recurso ao abrir a tela e mostrar o aviso no lugar do formulário.
+**Plano Básico (15/12/2026):** o mesmo acontece com `/ajustes/retorno` e `/pacote/novo`, que pedem o Intermediário. `/ajustes/taxas` faz parte do Básico e abre certo. O banco também recusa a venda (`PLAN_LIMIT:packages`).
 **Status:** aberto.
 
 ---
@@ -2079,3 +2080,32 @@ Observações, sem bug aberto:
 Não testado: plano Básico; estúdio sem link; um agendamento aceito no Free com até 3 serviços (exigiria desativar 2 serviços que o Free não deixa reativar); o botão "Ver serviços" (o navegador de teste não mostra a confirmação); "Carregar dados de exemplo" no Free; o app no celular.
 
 Limpeza: os 10 agendamentos de teste foram apagados pelo REST. Clientes, agendamentos, serviços, transações, pacotes e perfil ficaram idênticos, registro por registro, ao que eram no começo. O plano segue no Free: quem volta ao anterior é o usuário.
+
+## Plano Básico: o que libera e o que continua bloqueado (web, commit c052b3c) · 15/12/2026
+Web de produção (entry-c7f18042), conta de teste "QA Estúdio", posta no Básico pelo usuário e conferida no banco (`basic`, assinatura ativa). Mesma base da rodada do Free. Nenhum bug novo; o BUG-044 também vale no Básico.
+
+### Liberado (1440 px)
+| Item | Resultado |
+|---|---|
+| Taxas de pagamento | ✅ Débito salvo em 3,49% e devolvido a 1,99%, conferido no banco. Atendimento de R$ 100,00 concluído no crédito (pelo banco): taxa de R$ 4,99 e líquido de R$ 95,01. |
+| Aparência | ✅ As 6 paletas sem cadeado. Verde Sálvia aplicado (gravado, e os botões mudam de cor) e devolvido a Rosé Antigo. |
+| Serviços | ✅ O 6º serviço ativo é gravado, sem aviso de limite. |
+| Clientes | ✅ Cliente nova cadastrada com 17 na lista, sem aviso. |
+| Repetição e limite de 20 por mês | ✅ "Semanal", 6 sessões: avisa que 29/12 cai nas férias e "Pular datas com conflito" cria as outras 5. Uma delas foi o 21º agendamento de dezembro, aceito. |
+| Comprovante em imagem | ✅ "Baixar imagem" gera o PNG, sem aviso de upgrade (o arquivo não foi salvo no computador). |
+| Regiões e deslocamento | ✅ Sem o aviso de plano; bairro cadastrado. |
+
+### Continua bloqueado (1440 e 375 px)
+| Item | Resultado |
+|---|---|
+| Hoje (só 1440 px) | ✅ "Aniversariantes da semana" e "Clientes para chamar de volta" com "Ver planos", sem nomes; abrem o aviso do Intermediário. |
+| Link de agendamento | ✅ Barra de cima, Agenda e Ajustes abrem o aviso do Intermediário; nada foi copiado. O link público mostra "O agendamento online está indisponível no momento." |
+| Clientes e Financeiro | ✅ "Para chamar de volta", "Aniversariantes", Exportar (nas duas telas) e Vender pacote: Intermediário. O banco recusa a venda do pacote. |
+| Ajustes | ✅ Retorno e cor personalizada: Intermediário. Equipe: "Em breve no plano Empresarial". "Avisar agendamentos online" não liga e pede o Intermediário (só 1440 px). |
+| Endereço direto | ❌ `/ajustes/retorno` e `/pacote/novo` abrem inteiros: **BUG-044**. |
+
+Observação, sem bug aberto: a 375 px, em Taxas de pagamento, a dica "Geralmente 0" de Pix e Dinheiro aparece cortada ("Geralment").
+
+Não testado: agendamento a domicílio com a taxa do bairro; link público aberto sem login neste plano (foi aberto com a conta conectada); troca de paleta e cadastros a 375 px; o app no celular; estúdio sem link.
+
+Limpeza: apagados 1 cliente, 1 serviço, 15 agendamentos, 1 transação e 1 bairro de teste. Clientes, agendamentos, serviços, transações e pacotes ficaram idênticos à base, registro por registro; no perfil só mudou a data de atualização. A conta segue no Básico.
