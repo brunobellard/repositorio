@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
+import { PlanGate } from '@/components/plan-gate';
 import { Button, Card, Chip } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { notify } from '@/lib/confirm';
@@ -13,6 +14,14 @@ import { colors } from '@/theme/colors';
 const OPTIONS = [15, 20, 30, 45, 60];
 
 export default function RetornoClientes() {
+  return (
+    <PlanGate feature="retentionCRM">
+      <RecallForm />
+    </PlanGate>
+  );
+}
+
+function RecallForm() {
   const { profile, clients, appointments, clientHistory, updateProfile } = useStore();
   const [days, setDays] = useState(profile.recallDays);
   const [custom, setCustom] = useState(OPTIONS.includes(profile.recallDays) ? '' : String(profile.recallDays));

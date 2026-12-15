@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { MissingItem } from '@/components/missing-item';
+import { PlanGate } from '@/components/plan-gate';
 import { Button, Chip, Field, SectionLabel } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { closeModal } from '@/lib/confirm';
@@ -20,7 +21,15 @@ export default function EditarProfissional() {
       <MissingItem title="Editar profissional" loadingText="Carregando profissional…" missingText="Profissional não encontrada." />
     );
   }
-  return <ProfessionalForm key={id ?? 'nova'} />;
+  // Cadastrar precisa do plano; editar quem já existe continua liberado (ex.: depois de baixar de plano)
+  if (!id) {
+    return (
+      <PlanGate feature="multiProfessional">
+        <ProfessionalForm key="nova" />
+      </PlanGate>
+    );
+  }
+  return <ProfessionalForm key={id} />;
 }
 
 function ProfessionalForm() {

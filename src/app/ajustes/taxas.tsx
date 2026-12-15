@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
+import { PlanGate } from '@/components/plan-gate';
 import { Button, Card } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { notify } from '@/lib/confirm';
@@ -14,8 +15,8 @@ import type { PaymentFees } from '@/types';
 const ROWS: { key: keyof PaymentFees; label: string; icon: IconName; hint: string }[] = [
   { key: 'debit', label: 'Débito', icon: 'card-outline', hint: 'Ex: 1,99' },
   { key: 'credit', label: 'Crédito à vista', icon: 'card', hint: 'Ex: 4,99' },
-  { key: 'pix', label: 'Pix', icon: 'flash-outline', hint: 'Geralmente 0' },
-  { key: 'cash', label: 'Dinheiro', icon: 'cash-outline', hint: 'Geralmente 0' },
+  { key: 'pix', label: 'Pix', icon: 'flash-outline', hint: 'Ex: 0' },
+  { key: 'cash', label: 'Dinheiro', icon: 'cash-outline', hint: 'Ex: 0' },
 ];
 
 const toText = (n: number) => (n ? String(n).replace('.', ',') : '');
@@ -26,6 +27,14 @@ const parse = (t: string) => {
 };
 
 export default function TaxasPagamento() {
+  return (
+    <PlanGate feature="cardFees">
+      <FeesForm />
+    </PlanGate>
+  );
+}
+
+function FeesForm() {
   const { profile, updatePaymentFees } = useStore();
   const [text, setText] = useState<Record<keyof PaymentFees, string>>({
     debit: toText(profile.paymentFees.debit),

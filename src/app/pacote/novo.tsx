@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderKeyboardView } from '@/components/keyboard-view';
 import { DueDatePicker, PaymentDatePicker, paymentDateToISO } from '@/components/payment-date';
+import { PlanGate } from '@/components/plan-gate';
 import { Avatar, Button, Chip, Field, SectionLabel } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { dueToDate, splitInstallments } from '@/lib/balance';
@@ -32,6 +33,14 @@ const toISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function VenderPacote() {
+  return (
+    <PlanGate feature="packages">
+      <SellPackageForm />
+    </PlanGate>
+  );
+}
+
+function SellPackageForm() {
   const params = useLocalSearchParams<{ clientId?: string }>();
   const insets = useSafeAreaInsets();
   const { clients, services, profile, sellPackage } = useStore();

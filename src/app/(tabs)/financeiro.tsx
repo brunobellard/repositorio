@@ -456,7 +456,8 @@ export default function FinanceiroScreen() {
         )}
       </ScrollView>
       )}
-      {desktop ? null : (
+      {/* Lista vazia já tem o "+ Lançar despesa" no meio da tela: o botão flutuante ficaria por cima dele */}
+      {desktop || (!loading && !filtered.length) ? null : (
         <Fab icon="add" text="Despesa" label="Lançar despesa" onPress={() => router.push('/financeiro/despesa')} />
       )}
     </Screen>

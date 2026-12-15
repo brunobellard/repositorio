@@ -279,7 +279,7 @@ export default function AjustesScreen() {
             label="Taxas de pagamento"
             detail={
               !access.hasCardFees
-                ? undefined
+                ? 'Básico'
                 : profile.paymentFees.credit || profile.paymentFees.debit
                   ? `Créd. ${String(profile.paymentFees.credit).replace('.', ',')}%`
                   : 'Não definidas'
@@ -333,7 +333,7 @@ export default function AjustesScreen() {
           <Row
             icon="refresh-circle-outline"
             label="Retorno de clientes"
-            detail={`${profile.recallDays} dias`}
+            detail={access.hasRetentionCRM ? `${profile.recallDays} dias` : 'Intermediário'}
             onPress={() => requireFeature(access.hasRetentionCRM, 'retentionCRM') && router.push('/ajustes/retorno')}
           />
           <Row icon="flash-outline" label="Envio automático (WhatsApp)" soon />
