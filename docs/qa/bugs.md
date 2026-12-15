@@ -2123,3 +2123,29 @@ Web de produção (entry-9f60ea26), conta "QA Estúdio" no Free, conferida no ba
 Não testado: telas abertas num plano que tenha os recursos (valores salvos e F5 sem piscar o cadeado) e a dica "Ex: 0" em Taxas a 375 px, porque a conta conectada está no Free; editar uma profissional já cadastrada; o app no celular.
 
 Nenhum dado foi criado.
+
+## Plano Intermediário: telas abertas pelo endereço direto e recursos liberados (commit deb0270) · 15/12/2026
+Web de produção (entry-9f60ea26), conta "QA Estúdio" posta no Intermediário pelo usuário e conferida no banco (`pro`, assinatura ativa). Completa o reteste do BUG-044. Nenhum bug novo.
+
+### Recarregar a tela (o cadeado pisca?)
+Cada tela foi carregada do zero dentro de uma moldura na página e observada em intervalos de cerca de 8 ms.
+| Caso | Resultado |
+|---|---|
+| Taxas, Retorno e Novo pacote (1440 e 375 px) | ✅ Do carregamento direto para o formulário, sem cadeado. Taxas com 1,99% e 4,99%; retorno com 20 dias marcado. |
+| Sem dados guardados no navegador (aparelho novo) | ✅ Taxas mostra só o carregamento até os dados chegarem, e depois o formulário. |
+| Dados guardados ainda no Free (logo depois de assinar; simulado só no navegador) | ⚠️ O cadeado aparece por cerca de 0,85 s e dá lugar ao formulário sozinho. Só no primeiro carregamento depois da troca de plano. Sem bug aberto. |
+| Nova profissional (1440 e 375 px) | ✅ Continua com o cadeado, "Em breve no plano Empresarial". |
+
+### Recursos
+| Item | Resultado |
+|---|---|
+| Taxas a 375 px | ✅ A dica "Ex: 0" aparece inteira. |
+| Hoje (1440 px) | ✅ Aniversariantes e "Clientes para chamar de volta" abertos, com "Ver todas (9)". |
+| Link de agendamento | ✅ Barra de cima copia o link; "Compartilhar meu link" a 375 px abre o compartilhamento. O link público mostra os 5 serviços. |
+| Clientes | ✅ "Para chamar de volta" (9), aniversariantes (1) e `?filtro=retorno` a 375 px. Exportar abre com Excel e CSV. |
+| Financeiro | ✅ Exportar abre com PDF, Excel e CSV. Pacote de 4x Pedicure vendido no crédito: R$ 160,00, taxa de R$ 7,98, receita lançada. |
+| Ajustes | ✅ A 1440 e 375 px, Taxas volta a mostrar "Créd. 4,99%" e Retorno, "20 dias". Prazo de retorno salvo em 30 e devolvido a 20 dias. Cor #336699 aplicada e devolvida a Rosé Antigo. Equipe segue "Em breve no plano Empresarial". |
+
+Não testado: o texto "Não definidas" em Taxas (a conta tem taxa cadastrada); reserva feita até o fim pelo link público; link público sem login neste plano; os arquivos exportados (nada foi baixado); envio de notificação; editar uma profissional já cadastrada; o app no celular.
+
+Limpeza: o pacote foi apagado pelo `delete_package`, junto com a receita. Clientes, agendamentos, serviços, transações e pacotes idênticos à base, registro por registro; no perfil só mudou a data de atualização. A conta segue no Intermediário.
